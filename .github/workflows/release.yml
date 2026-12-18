@@ -1,0 +1,80 @@
+# Builds Mitra for Windows and macOS and attaches the files to a GitHub release.
+# Run it by pushing a tag such as v0.5.0, or from the Actions tab.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v0.5.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the release if it does not exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Mitra $TAG" \
+            --notes "Voice control in Hindi, English and Hinglish. Choose Mitra-Windows-Setup.exe for Windows x64, Mitra-Windows-Portable.zip for portable use, or Mitra-Mac-AppleSilicon.dmg for Apple silicon. Windows builds are unsigned and Mac builds are not notarized."
+
+  windows:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the installer and portable zip
+        run: npx electron-builder --win --x64 --publish never
+      - name: Upload to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          cp Mitra-*-win-x64-Setup.exe Mitra-Windows-Setup.exe
+          cp Mitra-*-win-x64.zip Mitra-Windows-Portable.zip
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            Mitra-*-win-x64-Setup.exe Mitra-*-win-x64-Setup.exe.blockmap latest.yml \
+            Mitra-*-win-x64.zip Mitra-Windows-Setup.exe Mitra-Windows-Portable.zip
+
+  mac:
+    needs: release
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Include the Apple silicon native module on the Intel builder
+        run: npm install --no-save --force --ignore-scripts @koromix/koffi-darwin-arm64@3.5.0
+      - name: Build the disk image and zip for Apple silicon
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        # Ad-hoc signed, not notarized.
+        run: npx electron-builder --mac dmg zip --arm64 --publish never -c.mac.identity=-
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          cp Mitra-*-mac-arm64.dmg Mitra-Mac-AppleSilicon.dmg
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            Mitra-*-mac-arm64.dmg Mitra-*-mac-arm64.zip latest-mac.yml Mitra-Mac-AppleSilicon.dmg
