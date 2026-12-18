@@ -44,6 +44,17 @@ function entries({ tr, busy, listening, fix, keys, updates, settings }) {
 }
 
 // Where Mitra lives: the menu bar or tray, the Dock or taskbar, or both.
+function loadIcon(file, size) {
+  const full = path.join(__dirname, "../assets", file);
+  let image = nativeImage?.createFromPath?.(full);
+  if ((!image || image.isEmpty()) && file !== "mitra.png")
+    image = nativeImage?.createFromPath?.(
+      path.join(__dirname, "../assets/mitra.png"),
+    );
+  if (!image || image.isEmpty()) return full;
+  return size ? image.resize(size) : image;
+}
+
 class Presence {
   constructor({ state, choose, open, window, tr }) {
     Object.assign(this, { state, choose, open, window, tr });
@@ -88,10 +99,7 @@ class Presence {
     this.refresh();
   }
   createTray() {
-    const image = nativeImage
-      .createFromPath(path.join(__dirname, "../assets/mitra.png"))
-      .resize({ width: 18, height: 18 });
-    this.tray = new Tray(image);
+    this.tray = new Tray(loadIcon("tray.png", { width: 18, height: 18 }));
     this.tray.setToolTip(this.tip);
     if (!mac && !win) {
       this.tray.setContextMenu(Menu.buildFromTemplate(this.template()));
@@ -109,6 +117,11 @@ class Presence {
       this.anchor?.destroy();
       this.anchor = null;
       host.setSkipTaskbar(!on);
+      if (win && on) {
+        try {
+          host.setIcon(loadIcon("mitra.png"));
+        } catch {}
+      }
       return;
     }
     if (!on) {
@@ -125,7 +138,7 @@ class Presence {
       resizable: true,
       show: false,
       title: "Mitra",
-      icon: path.join(__dirname, "../assets/mitra.png"),
+      icon: loadIcon("mitra.png"),
       webPreferences: { sandbox: true, contextIsolation: true },
     }));
     anchor.setOpacity(0);

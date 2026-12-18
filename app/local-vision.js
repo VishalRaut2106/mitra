@@ -176,7 +176,7 @@ class LocalVision {
       ? {
           ...common,
           temperature: 0,
-          max_tokens: point ? 80 : 384,
+          max_tokens: point ? 64 : 220,
           // Mitra's own server can hold the model to the format.
           ...(here && !point && !textOnly
             ? {
@@ -194,7 +194,12 @@ class LocalVision {
           // Thinking models (qwen3.5) would spend the token budget reasoning
           // and return no answer. Models without thinking accept false.
           think: false,
-          options: { temperature: 0, num_predict: point ? 80 : 384 },
+          keep_alive: "15m",
+          options: {
+            temperature: 0,
+            num_ctx: 4096,
+            num_predict: point ? 64 : 220,
+          },
         };
     const requestSignal = AbortSignal.any([
       signal,
@@ -336,11 +341,17 @@ class LocalVision {
         this.status(dialogue ? "Thinking locally…" : "Looking…");
         if (this.here) await this.server();
         else if (studio) {
-          if ((await studioModel(this.request, signal)) !== this.model)
-            throw Error(
-              "The Studio model changed. Refresh your connection in Settings.",
-            );
-        } else await verifyOllama(this.model, this.request, signal);
+          if (this.verifiedModel !== this.model) {
+            if ((await studioModel(this.request, signal)) !== this.model)
+              throw Error(
+                "The Studio model changed. Refresh your connection in Settings.",
+              );
+            this.verifiedModel = this.model;
+          }
+        } else if (this.verifiedModel !== this.model) {
+          await verifyOllama(this.model, this.request, signal);
+          this.verifiedModel = this.model;
+        }
         if (signal.aborted) return;
         if (dialogue) {
           const answer = await this.complete(messages, false, signal, {
@@ -360,6 +371,7 @@ class LocalVision {
           throw Error("Missing screen image.");
         const hint = this.observe && (await this.observe(frame));
         if (signal.aborted) return;
+        const sentFrame = this.compactFrame ? this.compactFrame(frame) : frame;
         const prompt = target
           ? "Point to the center of the " +
             target +
@@ -368,19 +380,20 @@ class LocalVision {
             (i ? "Here is the updated screen. Continue only if needed." : text);
         retry = undefined;
         const annotated = hint ? hint + "\n" + prompt : prompt;
+        if (messages.length > 7) messages.splice(1, messages.length - 5);
         messages.push(
           studio
             ? {
                 role: "user",
                 content: [
-                  { type: "image_url", image_url: { url: frame } },
+                  { type: "image_url", image_url: { url: sentFrame } },
                   { type: "text", text: annotated },
                 ],
               }
             : {
                 role: "user",
                 content: annotated,
-                images: [frame.split(",")[1]],
+                images: [sentFrame.split(",")[1]],
               },
         );
         this.status("Thinking locally…");
@@ -455,6 +468,7 @@ class LocalVision {
     if (signal.aborted) return;
     if (typeof frame !== "string" || !frame.startsWith("data:image/"))
       throw Error("Missing screen image.");
+    const sentFrame = this.compactFrame ? this.compactFrame(frame) : frame;
     this.status("Thinking locally…");
     const answer = await this.complete(
       [
@@ -466,7 +480,7 @@ class LocalVision {
         {
           role: "user",
           content: [
-            { type: "image_url", image_url: { url: frame } },
+            { type: "image_url", image_url: { url: sentFrame } },
             { type: "text", text },
           ],
         },
@@ -494,6 +508,7 @@ class LocalVision {
   }
   close() {
     this.closed = true;
+    this.verifiedModel = null;
     this.round?.abort();
     this.speech.reset();
     this.history = [];

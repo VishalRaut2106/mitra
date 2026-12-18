@@ -97,6 +97,23 @@ async function verifyOllama(model, request = fetch, signal) {
   )
     throw Error("Choose an installed Ollama model with vision support.");
 }
+async function warmupOllama(model, request = fetch) {
+  if (!localModel(model)) return;
+  try {
+    await request(endpoint("ollama") + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [],
+        keep_alive: "15m",
+        stream: false,
+      }),
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {}
+}
 async function ready(name, request = fetch, signal) {
   if (name === "whisper" && packaged) {
     // Never look for another speech server when this installation is damaged.
@@ -311,6 +328,7 @@ module.exports = {
   localSetup,
   studioModel,
   verifyOllama,
+  warmupOllama,
   transcribe,
   timeoutError,
 };

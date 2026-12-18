@@ -94,7 +94,11 @@ class Setup {
       hasShadow: mac,
       show: false,
       title: "Mitra",
-      icon: path.join(__dirname, "../assets/mitra.png"),
+      icon: (() => {
+        const p = path.join(__dirname, "../assets/mitra.png");
+        const img = nativeImage?.createFromPath?.(p);
+        return img && !img.isEmpty() ? img : p;
+      })(),
       webPreferences: {
         preload: path.join(__dirname, "setup-preload.js"),
         sandbox: true,
