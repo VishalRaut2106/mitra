@@ -1,0 +1,76 @@
+{
+ "wake": [
+  "hey mitra",
+  "hey mithra",
+  "hey meetra",
+  "hey meethra",
+  "hi mitra",
+  "hi mithra",
+  "hi meetra",
+  "hi meethra",
+  "hello mitra",
+  "hello mithra",
+  "hello meetra",
+  "hello meethra",
+  "okay mitra",
+  "okay mithra",
+  "okay meetra",
+  "okay meethra",
+  "ok mitra",
+  "ok mithra",
+  "ok meetra",
+  "ok meethra"
+ ],
+ "commands": {
+  "open notepad": [
+   "open notepad",
+   "notepad kholo"
+  ],
+  "open calculator": [
+   "open calculator",
+   "calculator kholo",
+   "calculator khol do"
+  ],
+  "open youtube": [
+   "open youtube",
+   "youtube kholo",
+   "youtube khol do"
+  ],
+  "youtube search": [
+   "youtube search",
+   "search youtube",
+   "youtube search karo",
+   "youtube search kar do"
+  ],
+  "open chrome": [
+   "open chrome",
+   "chrome kholo"
+  ],
+  "scroll down": [
+   "scroll down",
+   "neeche karo"
+  ],
+  "scroll up": [
+   "scroll up",
+   "upar karo"
+  ],
+  "show numbers": [
+   "show numbers",
+   "numbers dikhao"
+  ],
+  "help": [
+   "what can you do",
+   "help",
+   "tum kya kar sakte ho"
+  ],
+  "sleep": [
+   "go to sleep",
+   "sleep mode"
+  ],
+  "stop": [
+   "stop",
+   "stop listening",
+   "ruko"
+  ]
+ }
+}

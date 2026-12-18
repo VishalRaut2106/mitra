@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mitra UI &amp; Functionality Studio</title>
+    <link rel="stylesheet" href="/web/studio.css" />
+  </head>
+  <body>
+    <aside class="studio-rail">
+      <div class="studio-head">
+        <img src="/app/mitra-logo.png" alt="" />
+        <div>
+          <strong>Mitra Studio</strong>
+          <small id="watchStatus">Live watch: connecting…</small>
+        </div>
+      </div>
+
+      <div class="studio-section">
+        <label class="studio-label">Window Preview</label>
+        <div class="window-list" id="windowList">
+          <button data-win="/app/mitra.html" data-size="full" class="active">
+            Dashboard <small>mitra.html</small>
+          </button>
+          <button data-win="/app/bar.html" data-size="bar">
+            Dynamic Island <small>bar.html</small>
+          </button>
+          <button data-win="/app/pulse.html" data-size="pulse">
+            Status HUD <small>pulse.html</small>
+          </button>
+          <button data-win="/app/menu.html" data-size="menu">
+            Tray Menu <small>menu.html</small>
+          </button>
+          <button data-win="/app/controls/review.html" data-size="review">
+            Approval Sheet <small>review.html</small>
+          </button>
+          <button data-win="/app/setup.html" data-size="setup">
+            Welcome Setup <small>setup.html</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="studio-section">
+        <label class="studio-label">Colors &amp; Glass</label>
+        <div class="control-grid">
+          <label class="color-field">
+            <span>Linen Base</span>
+            <input type="color" id="cLinen" value="#f6f2eb" />
+          </label>
+          <label class="color-field">
+            <span>Linen Glass</span>
+            <input type="color" id="cNavy" value="#fffdf9" />
+          </label>
+          <label class="color-field">
+            <span>Shade Accent</span>
+            <input type="color" id="cOrange" value="#6b5b4b" />
+          </label>
+        </div>
+        <label class="range-field">
+          <span>Glass Opacity <b id="vOpacity">44%</b></span>
+          <input type="range" id="rOpacity" min="18" max="95" value="44" />
+        </label>
+        <label class="range-field">
+          <span>Glass Blur <b id="vBlur">40px</b></span>
+          <input type="range" id="rBlur" min="0" max="48" value="40" />
+        </label>
+        <label class="range-field">
+          <span>Radius <b id="vRadius">22px</b></span>
+          <input type="range" id="rRadius" min="6" max="28" value="22" />
+        </label>
+        <div class="btn-pair">
+          <button id="copyCss" class="pri">Copy CSS</button>
+          <button id="resetCss">Reset</button>
+        </div>
+      </div>
+
+      <div class="studio-section">
+        <label class="studio-label">Simulate Functionality</label>
+        <div class="chip-grid" id="simStates">
+          <button data-sim="idle">Idle</button>
+          <button data-sim="wake">Wake armed</button>
+          <button data-sim="voice">Listening</button>
+          <button data-sim="working">Working</button>
+          <button data-sim="reply">Reply</button>
+          <button data-sim="error">Error</button>
+        </div>
+        <label class="select-field">
+          <span>Provider</span>
+          <select id="simProvider">
+            <option value="local">Local commands</option>
+            <option value="gemini">Gemini Live</option>
+            <option value="api">OpenAI Realtime</option>
+            <option value="custom">Custom endpoint</option>
+          </select>
+        </label>
+        <label class="toggle-field">
+          <input type="checkbox" id="simHands" />
+          <span>Hands-free (no approvals)</span>
+        </label>
+      </div>
+    </aside>
+
+    <main class="studio-stage">
+      <header class="stage-bar">
+        <div class="stage-info">
+          <b id="stageTitle">Dashboard</b>
+          <span id="stagePath">/app/mitra.html</span>
+        </div>
+        <div class="stage-actions">
+          <form id="quickCmd" class="quick-form">
+            <input
+              id="quickInput"
+              placeholder="Test command (e.g. Notepad kholo)…"
+              autocomplete="off"
+            />
+            <button type="submit">Run</button>
+          </form>
+          <button id="reloadFrame">Reload</button>
+          <a id="openDirect" href="/app/mitra.html" target="_blank"
+            >Open Full</a
+          >
+        </div>
+      </header>
+      <div class="wallpaper" id="wallpaper">
+        <div class="frame-wrap size-full" id="frameWrap">
+          <iframe id="previewFrame" src="/app/mitra.html"></iframe>
+        </div>
+      </div>
+      <div class="studio-toast" id="studioToast" hidden></div>
+    </main>
+
+    <script src="/web/studio.js"></script>
+  </body>
+</html>

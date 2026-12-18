@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'"
+    />
+    <title>Mitra</title>
+    <link rel="stylesheet" href="mitra.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="top-left">
+        <div class="brand">
+          <div class="app-badge">
+            <img src="mitra-logo.png" alt="Mitra" />
+          </div>
+          <strong>Mitra</strong>
+        </div>
+      </div>
+
+      <nav class="pill-nav" aria-label="Primary navigation">
+        <button data-tab="home" class="selected" title="Home" aria-label="Home">
+          <i data-icon="home"></i>
+        </button>
+        <button data-tab="voice" title="Voice" aria-label="Voice">
+          <i data-icon="mic"></i>
+        </button>
+        <button data-tab="models" title="Connect" aria-label="Connect">
+          <i data-icon="link"></i>
+        </button>
+        <button data-tab="history" title="Activity" aria-label="Activity">
+          <i data-icon="clock"></i>
+        </button>
+      </nav>
+
+      <div class="top-right">
+        <span id="hands" hidden>Hands-free</span>
+        <span id="privacy">Mic off</span>
+        <button data-op="stop" id="stop">■ Stop <kbd>Esc</kbd></button>
+      </div>
+    </header>
+
+    <main>
+      <section id="home">
+        <div class="center">
+          <div class="hero-status">
+            <div class="wave-pill">
+              <div id="wave" aria-hidden="true"></div>
+            </div>
+            <h1 id="state">What can I do for you?</h1>
+            <p id="hint">Type a command or use the microphone.</p>
+          </div>
+          <form class="spotlight">
+            <div class="spotlight-input">
+              <i class="lead-icon" data-icon="command"></i>
+              <input
+                id="prompt"
+                dir="auto"
+                placeholder="Ask Mitra…"
+                aria-label="Command"
+                maxlength="1500"
+                autocomplete="off"
+              />
+            </div>
+            <div class="spotlight-bar">
+              <span class="composer-hint">Hindi · English · Hinglish</span>
+              <span class="push"></span>
+              <button
+                type="button"
+                id="mic"
+                data-op="voice"
+                title="Use microphone"
+              >
+                <i data-icon="mic"></i>
+              </button>
+              <button id="send" class="primary" title="Send">
+                <i data-icon="arrow"></i>
+              </button>
+            </div>
+          </form>
+          <div class="examples">
+            <div class="tile-card">
+              <button
+                type="button"
+                class="action-tile"
+                data-slot="0"
+                data-text="Notepad kholo"
+              >
+                <span class="tile-icon"><i data-icon="terminal"></i></span>
+                <span class="tile-copy">
+                  <b>Open Notepad</b>
+                  <small>Notepad kholo</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="tile-edit"
+                data-edit-slot="0"
+                title="Customize fast task"
+                aria-label="Customize Open Notepad"
+              >
+                <i data-icon="edit"></i>
+              </button>
+            </div>
+            <div class="tile-card">
+              <button
+                type="button"
+                class="action-tile"
+                data-slot="1"
+                data-text="show numbers"
+              >
+                <span class="tile-icon"><i data-icon="hash"></i></span>
+                <span class="tile-copy">
+                  <b>Show numbers</b>
+                  <small>show numbers</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="tile-edit"
+                data-edit-slot="1"
+                title="Customize fast task"
+                aria-label="Customize Show numbers"
+              >
+                <i data-icon="edit"></i>
+              </button>
+            </div>
+            <div class="tile-card">
+              <button
+                type="button"
+                class="action-tile"
+                data-slot="2"
+                data-text="YouTube par AI tutorials search karo"
+              >
+                <span class="tile-icon"><i data-icon="play"></i></span>
+                <span class="tile-copy">
+                  <b>Search YouTube</b>
+                  <small>YouTube par AI tutorials</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="tile-edit"
+                data-edit-slot="2"
+                title="Customize fast task"
+                aria-label="Customize Search YouTube"
+              >
+                <i data-icon="edit"></i>
+              </button>
+            </div>
+          </div>
+          <div class="wake-callout" data-windows>
+            <div class="wake-meta">
+              <i data-icon="mic"></i>
+              <div>
+                <b>Hands-free wake phrase</b>
+                <small>Listen locally for “Hey Mitra” on Windows</small>
+              </div>
+            </div>
+            <button class="wake" data-start data-windows>
+              Enable “Hey Mitra”
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="voice" hidden>
+        <div class="section-head">
+          <h1>Voice</h1>
+          <p>Wake Mitra once, then give follow-up commands.</p>
+        </div>
+        <div class="bento-grid">
+          <div class="glass-card span-2" data-windows>
+            <div class="card-top">
+              <span class="row-icon primary"><i data-icon="mic"></i></span>
+              <div>
+                <h3>Hey Mitra</h3>
+                <p>
+                  Windows listens locally in English (US). Say “Hey Mitra” or
+                  “Hi Mitra”. A soft chime means Mitra heard you.
+                </p>
+              </div>
+            </div>
+            <div class="card-controls">
+              <select id="mode" aria-label="Wake action">
+                <option value="local">Local commands</option>
+                <option value="live">Start AI voice after wake</option>
+              </select>
+              <button class="primary" data-start>Enable “Hey Mitra”</button>
+            </div>
+            <p id="modeInfo" class="note"></p>
+          </div>
+
+          <div class="settings-group">
+            <label class="settings-row interactive" for="sound">
+              <span class="row-icon primary"><i data-icon="volume"></i></span>
+              <span class="row-copy">
+                <b>Listening chime</b>
+                <small>Play a soft chime on start and stop</small>
+              </span>
+              <input type="checkbox" class="mac-switch" id="sound" />
+            </label>
+            <label class="settings-row interactive" for="speak" data-windows>
+              <span class="row-icon slate"><i data-icon="mic"></i></span>
+              <span class="row-copy">
+                <b>Speak replies</b>
+                <small>Read typed command answers aloud</small>
+              </span>
+              <input type="checkbox" class="mac-switch" id="speak" />
+            </label>
+            <div class="settings-row" data-windows>
+              <div class="row-copy">
+                <b>Windows speech tools</b>
+                <small>Test dictation or system voice settings</small>
+              </div>
+              <div class="row-actions">
+                <button data-op="dictate">Dictate once</button>
+                <button data-op="voice-settings">Language &amp; voice</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card" data-windows>
+            <h3>Local phrases</h3>
+            <div class="phrase-grid">
+              <span>Open Chrome</span>
+              <span>Open calculator</span>
+              <span>Notepad kholo</span>
+              <span>Scroll down / up</span>
+              <span>Show numbers</span>
+              <span>Open YouTube</span>
+              <span>YouTube search</span>
+              <span>What can you do?</span>
+            </div>
+            <p class="note">
+              “Go to sleep” returns to standby. “Stop” switches the listener
+              off. Local recognition can mishear speech.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section hidden id="models">
+        <div class="section-head row-head">
+          <div>
+            <h1>Connections</h1>
+            <p>Choose how Mitra understands your screen.</p>
+          </div>
+          <button data-op="ai" id="model">Local commands</button>
+        </div>
+        <div class="bento-grid">
+          <div class="inspector-card span-2">
+            <div class="inspector-head">
+              <span class="row-icon primary"><i data-icon="link"></i></span>
+              <div class="row-copy">
+                <small class="eyebrow">Current connection</small>
+                <h3 id="provider">Local commands</h3>
+                <p id="detail"></p>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="primary" data-op="ai">Choose model</button>
+              <button id="review" data-op="ask">Approvals</button>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-top">
+              <span class="row-icon slate"><i data-icon="key"></i></span>
+              <div>
+                <h3>Provider API key</h3>
+                <p>
+                  OpenAI, Google Gemini, OpenRouter and more. Paste your key in
+                  the secure setup window and select a Live model for streaming.
+                </p>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="primary" data-op="key">Add API key</button>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-top">
+              <span class="row-icon slate"><i data-icon="server"></i></span>
+              <div>
+                <h3>Custom API</h3>
+                <p>
+                  Use an OpenAI-compatible vision server with /models and
+                  /chat/completions. Mitra tests a sample picture first.
+                </p>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button data-op="server">Connect server</button>
+              <button id="copy">Copy Ollama URL</button>
+            </div>
+          </div>
+        </div>
+        <p class="disclaimer">
+          AI requests may share the primary display, voice and text with your
+          provider. Check pricing and close sensitive windows first.
+        </p>
+      </section>
+
+      <section hidden id="history">
+        <div class="section-head row-head">
+          <div>
+            <h1>Activity</h1>
+            <p>Recent events on this device. Cleared on exit.</p>
+          </div>
+          <div class="btn-row">
+            <button data-op="demo" id="demo" hidden>
+              Test Freefall offline
+            </button>
+            <button id="clear">Clear</button>
+          </div>
+        </div>
+        <div class="log-panel">
+          <div id="feed" role="log"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="dock">
+      <div class="dock-left">
+        <button data-op="bar" class="dock-btn">
+          <i data-icon="float"></i><span>Dynamic Island</span>
+          <kbd id="hotkey"></kbd>
+        </button>
+        <button data-op="main" class="dock-btn">
+          <i data-icon="settings"></i><span>Settings</span>
+        </button>
+      </div>
+
+      <button data-tab="history" id="latest" class="dock-latest">
+        View activity
+      </button>
+    </footer>
+
+    <dialog id="consentDialog">
+      <div class="dialog-badge">
+        <img src="mitra-logo.png" alt="" />
+      </div>
+      <h2>Enable Hey Mitra?</h2>
+      <p id="consent"></p>
+      <p>Stop switches listening off. Closing Mitra ends the session.</p>
+      <div class="dialog-actions">
+        <button id="cancel">Cancel</button>
+        <button class="primary" id="allow">Enable microphone</button>
+      </div>
+    </dialog>
+
+    <dialog id="taskDialog">
+      <h2>Customize fast task</h2>
+      <p class="task-sub">
+        Type any command in Hindi, English or Hinglish for one-click reuse.
+      </p>
+      <form id="taskForm" class="task-form">
+        <label class="task-field">
+          <span>Title</span>
+          <input
+            id="taskLabel"
+            maxlength="40"
+            placeholder="e.g. Open Chrome"
+            required
+          />
+        </label>
+        <label class="task-field">
+          <span>Command</span>
+          <input
+            id="taskCommand"
+            dir="auto"
+            maxlength="300"
+            placeholder="e.g. Chrome kholo"
+            required
+          />
+        </label>
+        <div class="task-field">
+          <span>Icon</span>
+          <div
+            id="taskIconPicker"
+            class="icon-picker"
+            role="radiogroup"
+            aria-label="Choose icon"
+          >
+            <button
+              type="button"
+              data-icon-opt="terminal"
+              class="selected"
+              title="Terminal"
+              aria-label="Terminal"
+            >
+              <i data-icon="terminal"></i>
+            </button>
+            <button
+              type="button"
+              data-icon-opt="hash"
+              title="Numbers"
+              aria-label="Numbers"
+            >
+              <i data-icon="hash"></i>
+            </button>
+            <button
+              type="button"
+              data-icon-opt="play"
+              title="Media / YouTube"
+              aria-label="Media"
+            >
+              <i data-icon="play"></i>
+            </button>
+            <button
+              type="button"
+              data-icon-opt="command"
+              title="Command"
+              aria-label="Command"
+            >
+              <i data-icon="command"></i>
+            </button>
+            <button
+              type="button"
+              data-icon-opt="mic"
+              title="Voice"
+              aria-label="Voice"
+            >
+              <i data-icon="mic"></i>
+            </button>
+            <button
+              type="button"
+              data-icon-opt="link"
+              title="Link / Web"
+              aria-label="Link"
+            >
+              <i data-icon="link"></i>
+            </button>
+            <button
+              type="button"
+              data-icon-opt="clock"
+              title="Quick routine"
+              aria-label="Routine"
+            >
+              <i data-icon="clock"></i>
+            </button>
+          </div>
+        </div>
+        <label class="task-check">
+          <input type="checkbox" id="taskAutoRun" />
+          <span>Run immediately on click</span>
+        </label>
+        <div class="dialog-actions">
+          <button type="button" id="taskReset">Reset all</button>
+          <button type="button" id="taskCancel">Cancel</button>
+          <button type="submit" class="primary" id="taskSave">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" hidden role="status"></div>
+    <script src="mitra-view.js"></script>
+  </body>
+</html>

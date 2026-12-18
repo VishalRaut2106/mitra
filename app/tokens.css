@@ -1,0 +1,67 @@
+/* Mitra Design Tokens — Warm Linen Base & Translucent Linen Shades */
+:root {
+  --color-text: #241e18;
+  --color-text-2: #5c5145;
+  --color-text-3: #7c7062;
+  --color-on-light: #fffdf9;
+  --color-surface-top: rgba(255, 253, 249, 0.56);
+  --color-surface-bottom: rgba(240, 232, 220, 0.42);
+  --color-surface-solid: #f6f2eb;
+  --color-well: rgba(226, 217, 203, 0.5);
+  --color-line: rgba(255, 255, 255, 0.88);
+  --color-line-strong: rgba(58, 46, 34, 0.13);
+  --color-fill: rgba(58, 46, 34, 0.06);
+  --color-fill-hover: rgba(58, 46, 34, 0.11);
+  --color-primary: #6b5b4b;
+  --color-accent: rgba(226, 217, 203, 0.72);
+  --color-sky: #857463;
+  --color-ice: #6b5b4b;
+  --color-indigo: #524437;
+  --color-ok: #2c7a5b;
+  --color-warn: #b4690e;
+  --color-stop: #b9382c;
+  --color-shadow: rgba(45, 35, 24, 0.14);
+  --color-glow: rgba(107, 91, 75, 0.22);
+  --color-outline: rgba(92, 81, 69, 0.5);
+  --color-off: rgba(178, 166, 150, 0.48);
+  --color-key-face: rgba(255, 253, 249, 0.82);
+  --color-key-side: rgba(186, 174, 158, 0.65);
+  --color-daylight: #f6f2eb;
+  --color-on-light-2: #5c5145;
+  --size-display: 34px;
+  --size-title: 24px;
+  --size-heading: 16px;
+  --size-lead: 15px;
+  --size-body: 14px;
+  --size-label: 13.5px;
+  --size-caption: 12.5px;
+  --size-system: 11.5px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 40px;
+  --radius-window: 24px;
+  --radius-sheet: 24px;
+  --radius-card: 22px;
+  --radius-tile: 16px;
+  --radius-control: 12px;
+  --radius-small: 8px;
+  --radius-pill: 999px;
+  --motion-quick: 160ms;
+  --motion-move: 300ms;
+  --motion-arrive: 480ms;
+  --motion-climb: 1100ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.win {
+  --radius-window: 24px;
+  --radius-sheet: 24px;
+  --radius-card: 22px;
+  --radius-tile: 14px;
+  --radius-control: 10px;
+  --radius-small: 7px;
+  --radius-pill: 999px;
+}
