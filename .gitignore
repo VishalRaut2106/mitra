@@ -5,7 +5,7 @@ release/
 out/
 vendor/
 coverage/
-media/
+media/brag-output/
 
 # Secrets: never commit keys, tokens or certificates
 .env

@@ -9,7 +9,7 @@
 Control your desktop in **Hindi, English, or Hinglish** (plus 100+ languages). Ask Mitra to open apps, search YouTube or Google, type notes, click buttons by number, or run multi-step screen tasks while you keep your hands free.
 
 [![Download for Windows](https://img.shields.io/badge/Download-Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Windows-Setup.exe)
-[![Download for Mac](https://img.shields.io/badge/Download-Mac%20(Apple%20silicon)-111111?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Mac-AppleSilicon.dmg)
+[![Download for Mac](<https://img.shields.io/badge/Download-Mac%20(Apple%20silicon)-111111?style=for-the-badge&logo=apple&logoColor=white>)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Mac-AppleSilicon.dmg)
 [![Latest Release](https://img.shields.io/github/v/release/VishalRaut2106/mitra?style=for-the-badge&logo=github&logoColor=white&label=Latest%20Release&color=6b5b4b)](https://github.com/VishalRaut2106/mitra/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/VishalRaut2106/mitra/total?style=for-the-badge&label=Downloads&color=2c7a5b)](https://github.com/VishalRaut2106/mitra/releases)
 
@@ -17,16 +17,24 @@ Control your desktop in **Hindi, English, or Hinglish** (plus 100+ languages). A
 
 <sub>Mitra Desktop Hub · Dynamic Island · Live status notifications</sub>
 
+<br /><br />
+
+<a href="media/mitra-promo.mp4">
+  <img src="media/promo-preview.png" width="900" alt="Watch the Mitra 24-second promotional launch film" />
+</a>
+
+<sub>▶ <a href="media/mitra-promo.mp4">Watch Launch Film (24s · 1080p MP4)</a> — Hey Mitra wake commands, Dynamic Island, Auto-DPI &amp; Fail-Closed Guard</sub>
+
 </div>
 
 ## Download
 
-| Platform | File | Notes |
-| --- | --- | --- |
-| **Windows 10/11** (64-bit) | [![Mitra-Windows-Setup.exe](https://img.shields.io/badge/Installer-Mitra--Windows--Setup.exe-2563eb?style=flat-square&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Windows-Setup.exe) | One-click NSIS installer. Adds Mitra to the Start menu. |
-| **Windows** (portable) | [![Mitra-Windows-Portable.zip](https://img.shields.io/badge/Portable-Mitra--Windows--Portable.zip-0284c7?style=flat-square&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Windows-Portable.zip) | Unzip anywhere and run `Mitra.exe`. No install required. |
-| **macOS** (Apple silicon) | [![Mitra-Mac-AppleSilicon.dmg](https://img.shields.io/badge/Apple%20Silicon-Mitra--Mac--AppleSilicon.dmg-111111?style=flat-square&logo=apple&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Mac-AppleSilicon.dmg) | Open the disk image and drag Mitra to Applications. |
-| **Linux** (x64) | [![Build Linux](https://img.shields.io/badge/Source-npm%20run%20dist%3Alinux-ea580c?style=flat-square&logo=linux&logoColor=white)](#build-from-source) | Produces `AppImage` and `.tar.gz`. Supports X11, GNOME Wayland (portal), Hyprland, Sway, and niri. |
+| Platform                   | File                                                                                                                                                                                                                                                        | Notes                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Windows 10/11** (64-bit) | [![Mitra-Windows-Setup.exe](https://img.shields.io/badge/Installer-Mitra--Windows--Setup.exe-2563eb?style=flat-square&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Windows-Setup.exe)              | One-click NSIS installer. Adds Mitra to the Start menu.                                            |
+| **Windows** (portable)     | [![Mitra-Windows-Portable.zip](https://img.shields.io/badge/Portable-Mitra--Windows--Portable.zip-0284c7?style=flat-square&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Windows-Portable.zip)      | Unzip anywhere and run `Mitra.exe`. No install required.                                           |
+| **macOS** (Apple silicon)  | [![Mitra-Mac-AppleSilicon.dmg](https://img.shields.io/badge/Apple%20Silicon-Mitra--Mac--AppleSilicon.dmg-111111?style=flat-square&logo=apple&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Mac-AppleSilicon.dmg) | Open the disk image and drag Mitra to Applications.                                                |
+| **Linux** (x64)            | [![Build Linux](https://img.shields.io/badge/Source-npm%20run%20dist%3Alinux-ea580c?style=flat-square&logo=linux&logoColor=white)](#build-from-source)                                                                                                      | Produces `AppImage` and `.tar.gz`. Supports X11, GNOME Wayland (portal), Hyprland, Sway, and niri. |
 
 [![All Releases](https://img.shields.io/badge/All%20Releases-GitHub-374151?style=for-the-badge&logo=github&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases)
 [![Latest Live Release](https://img.shields.io/github/v/release/VishalRaut2106/mitra?style=for-the-badge&logo=github&logoColor=white&label=Latest%20Live%20Release&color=6b5b4b)](https://github.com/VishalRaut2106/mitra/releases/latest)
@@ -42,7 +50,7 @@ Windows builds are unsigned and macOS builds are ad-hoc signed (not notarized). 
 ## What Mitra can do
 
 - **Hands-free wake word ("Hey Mitra"):** On Windows, say **"Hey Mitra"**, **"Hi Mitra"**, **"Hello Mitra"**, or **"Okay Mitra"**. A soft synthesized chime tells you Mitra is listening. Choose between **Local commands** (offline, 30-second follow-up window) or **Start AI voice after wake**.
-- **Hindi, English & Hinglish:** Built-in Hinglish and Devanagari command understanding — *"Notepad kholo"*, *"YouTube par Arijit Singh ke songs search karo"*, *"Neeche karo"*, *"Numbers dikhao"*, or *"6 pe click karo"* work alongside English. Choosing **Hinglish** converts Devanagari replies into natural Romanized Hinglish.
+- **Hindi, English & Hinglish:** Built-in Hinglish and Devanagari command understanding — _"Notepad kholo"_, _"YouTube par Arijit Singh ke songs search karo"_, _"Neeche karo"_, _"Numbers dikhao"_, or _"6 pe click karo"_ work alongside English. Choosing **Hinglish** converts Devanagari replies into natural Romanized Hinglish.
 - **Sees your screen & Show numbers:** Connects to vision-capable AI models to find buttons, links, and inputs on your primary display, or runs locally with **"Show numbers"** to overlay numbered tags over clickable controls.
 - **Human-like mouse & safety guard:** Moves the pointer along a natural minimum-jerk curve with Fitts's law timing and subtle overshoot settling, checks whether the screen actually changed after each step, and automatically pauses if you move the mouse.
 - **Dynamic Island (`Ctrl + Space`):** Summon the translucent floating command bar from anywhere to type a command, dictate, switch models, or adjust settings without leaving your current window.
@@ -58,49 +66,49 @@ Windows builds are unsigned and macOS builds are ad-hoc signed (not notarized). 
    - Or sign in to **ChatGPT via Codex**, click **Connect server** for **Ollama** (`http://localhost:11434/v1`) / any OpenAI-compatible vision API, or download the **On-device AI** (`Qwen3-VL 2B` + local Whisper).
 4. **Enable "Hey Mitra"** (Windows): Open **Voice**, choose **Local commands** or **Start AI voice after wake**, and click **Enable "Hey Mitra"**.
 5. **Talk or type:**
-   - *"Notepad kholo"*
-   - *"YouTube par lofi music search karo"*
-   - *"Show numbers"* → *"6 pe click karo"*
-   - *"Is page ko neeche scroll karo"*
-   - *"Open Chrome and check the weather"*
+   - _"Notepad kholo"_
+   - _"YouTube par lofi music search karo"_
+   - _"Show numbers"_ → _"6 pe click karo"_
+   - _"Is page ko neeche scroll karo"_
+   - _"Open Chrome and check the weather"_
 
 ## Supported AI & Local Connections
 
-| Mode | Providers / Models | Voice & Screen Behavior |
-| --- | --- | --- |
-| **Direct Live Voice** | **Google Gemini Live** (`gemini-4-live`, `gemini-3.8-live`), **OpenAI Realtime** (`gpt-realtime-2.1`), **Gemini via OpenRouter** | Streams microphone audio and primary display to your chosen provider. |
-| **Vision + Text** | **ChatGPT via Codex**, **OpenAI** (`gpt-6.1-terra`, `gpt-6.2-sol`), **Google Gemini** (`gemini-4-neon`), **OpenRouter**, **Vercel**, **DeepSeek**, **TrustedRouter** | Voice stays local via dictation; screenshots and text prompts go to the model. |
-| **Self-Hosted / Local AI** | **Ollama** (`http://localhost:11434/v1`), **Custom OpenAI-compatible vision API**, **On-device AI** (`Qwen3-VL 2B` via `llama-server` + local `whisper-server`) | Runs on your machine or private server. Custom endpoints are verified with `/models` and a synthetic two-color vision test. |
-| **Built-in Local Commands** | No AI provider required | Offline app launching, browser searches, scrolling, tab switching, screenshots, recording, and numbered UI targeting. |
+| Mode                        | Providers / Models                                                                                                                                                   | Voice & Screen Behavior                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Direct Live Voice**       | **Google Gemini Live** (`gemini-4-live`, `gemini-3.8-live`), **OpenAI Realtime** (`gpt-realtime-2.1`), **Gemini via OpenRouter**                                     | Streams microphone audio and primary display to your chosen provider.                                                       |
+| **Vision + Text**           | **ChatGPT via Codex**, **OpenAI** (`gpt-6.1-terra`, `gpt-6.2-sol`), **Google Gemini** (`gemini-4-neon`), **OpenRouter**, **Vercel**, **DeepSeek**, **TrustedRouter** | Voice stays local via dictation; screenshots and text prompts go to the model.                                              |
+| **Self-Hosted / Local AI**  | **Ollama** (`http://localhost:11434/v1`), **Custom OpenAI-compatible vision API**, **On-device AI** (`Qwen3-VL 2B` via `llama-server` + local `whisper-server`)      | Runs on your machine or private server. Custom endpoints are verified with `/models` and a synthetic two-color vision test. |
+| **Built-in Local Commands** | No AI provider required                                                                                                                                              | Offline app launching, browser searches, scrolling, tab switching, screenshots, recording, and numbered UI targeting.       |
 
 ## Built-in Commands & Desktop Tasks
 
 Mitra executes common commands instantly before calling any cloud model:
 
-- **Apps & Folders:** *"Open Notepad"* / *"Notepad kholo"*, *"Chrome kholo"*, *"Calculator khol do"*, *"Open Settings"*, *"Open Downloads / Desktop / Documents"*
-- **YouTube & Google Search:** *"YouTube par AI tutorials search karo"*, *"Google par weather search karo"* (remembers the last site for follow-ups like *"Ab usmein lo-fi beats search karo"*)
-- **Scrolling & Tabs:** *"Scroll down"* / *"Neeche karo"*, *"Scroll up"* / *"Upar karo"*, *"Agla tab"*, *"Pichla tab"*, *"Naya tab"*
-- **Screen Numbers & Pointer:** *"Show numbers"* / *"Numbers dikhao"* followed by *"Click 6"* / *"6 pe click karo"*, or *"Point to the Search button"*
-- **Typing & Shortcuts:** *"Likho kal 10 baje meeting hai"*, *"Press Command A"*, *"Copy selection"*
-- **Screenshots & Recording:** *"Take a screenshot"* (copies primary display to clipboard), *"Record 10"* (saves a 10-second WebM recording in your **Videos** folder)
-- **Voice Session Control:** *"Go to sleep"* returns wake mode to standby; *"Stop"* or *"Ruko"* stops listening and cancels the active task.
+- **Apps & Folders:** _"Open Notepad"_ / _"Notepad kholo"_, _"Chrome kholo"_, _"Calculator khol do"_, _"Open Settings"_, _"Open Downloads / Desktop / Documents"_
+- **YouTube & Google Search:** _"YouTube par AI tutorials search karo"_, _"Google par weather search karo"_ (remembers the last site for follow-ups like _"Ab usmein lo-fi beats search karo"_)
+- **Scrolling & Tabs:** _"Scroll down"_ / _"Neeche karo"_, _"Scroll up"_ / _"Upar karo"_, _"Agla tab"_, _"Pichla tab"_, _"Naya tab"_
+- **Screen Numbers & Pointer:** _"Show numbers"_ / _"Numbers dikhao"_ followed by _"Click 6"_ / _"6 pe click karo"_, or _"Point to the Search button"_
+- **Typing & Shortcuts:** _"Likho kal 10 baje meeting hai"_, _"Press Command A"_, _"Copy selection"_
+- **Screenshots & Recording:** _"Take a screenshot"_ (copies primary display to clipboard), _"Record 10"_ (saves a 10-second WebM recording in your **Videos** folder)
+- **Voice Session Control:** _"Go to sleep"_ returns wake mode to standby; _"Stop"_ or _"Ruko"_ stops listening and cancels the active task.
 
 ## Screenshots
 
-| Home Dashboard | Voice Settings |
-| --- | --- |
+| Home Dashboard                                               | Voice Settings                                                                            |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | <img src="media/dashboard.png" alt="Mitra Home dashboard" /> | <img src="media/voice.png" alt="Mitra Voice settings and Hey Mitra wake configuration" /> |
 
-| Connections | Activity Log |
-| --- | --- |
+| Connections                                                                     | Activity Log                                              |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | <img src="media/connections.png" alt="Mitra AI Connections and Ollama setup" /> | <img src="media/activity.png" alt="Mitra Activity log" /> |
 
-| Dynamic Island | Dynamic Island Settings |
-| --- | --- |
+| Dynamic Island                                                                | Dynamic Island Settings                                                         |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | <img src="media/floating-bar.png" alt="Mitra Dynamic Island working state" /> | <img src="media/bar-settings.png" alt="Mitra Dynamic Island inline settings" /> |
 
-| Listening Status Card | Done Status Card |
-| --- | --- |
+| Listening Status Card                                                                 | Done Status Card                                                            |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | <img src="media/card-listening.png" alt="Mitra Listening status notification card" /> | <img src="media/card-done.png" alt="Mitra Done status notification card" /> |
 
 ## Headless CLI
@@ -117,7 +125,7 @@ Supported CLI providers: `openrouter`, `vercel`, `custom`, `ollama`, and `chatgp
 
 - **No analytics or telemetry:** Mitra does not send usage analytics to third-party trackers. Recent activity logs stay on your device and are cleared when you exit.
 - **OS-encrypted API keys:** Saved API keys are encrypted with your operating system's credential store (`Electron safeStorage` — Windows DPAPI, macOS Keychain, or Linux `libsecret`) and stripped from child-process environments.
-- **Local wake-word recognition:** *"Hey Mitra"* and built-in local commands run locally via Windows Speech Recognition; no audio leaves your computer until you start an AI voice session.
+- **Local wake-word recognition:** _"Hey Mitra"_ and built-in local commands run locally via Windows Speech Recognition; no audio leaves your computer until you start an AI voice session.
 - **Hands-free caution:** When **Approvals** is set to **Never asks (Hands-free)**, Mitra executes clicks, typing, and shortcuts without pausing to confirm. Keep your screen in view, close sensitive windows before sharing, move your mouse to auto-pause, or press **Esc** to stop immediately.
 
 ## Project Structure
@@ -128,7 +136,7 @@ mitra/
 │   ├── controls/        # Cross-platform input drivers (Win/Mac/Linux), action guards, number labels
 │   └── headless/        # Terminal headless runner & CLI
 ├── assets/              # App icons (mitra.png, icon.png, icon.svg, tray icons)
-├── media/               # README preview and UI screenshots
+├── media/               # Launch video, README preview, and UI screenshots
 ├── packaging/           # macOS entitlements and Linux compositor helpers
 ├── scripts/             # Start wrapper, local Whisper/Llama setup, verification & smoke scripts
 └── test/                # Node test suite (node --test)
