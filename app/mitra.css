@@ -131,6 +131,7 @@ svg {
 
 /* Floating Linen Glass Top Nav Bar */
 header.topbar {
+  -webkit-app-region: drag;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -144,6 +145,15 @@ header.topbar {
     inset 0 1px 0 var(--glass-line),
     0 12px 30px -10px var(--shadow);
   flex: none;
+}
+header.topbar button,
+header.topbar a,
+header.topbar input,
+header.topbar select {
+  -webkit-app-region: no-drag;
+}
+body.title-overlay header.topbar {
+  padding-right: 148px;
 }
 .top-left,
 .top-right {

@@ -49,6 +49,7 @@ function start(adapter) {
   const pkgVersion = require("../package.json").version;
   const state = () => ({
     version: app.isPackaged ? app.getVersion() : pkgVersion,
+    titleOverlay: windows,
     ...adapter.state(),
     theme: nativeTheme.themeSource,
     wake: wakeState,
@@ -205,6 +206,16 @@ function start(adapter) {
     show: false,
     backgroundColor: "#f6f2eb",
     autoHideMenuBar: true,
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
+    ...(windows
+      ? {
+          titleBarOverlay: {
+            color: "#00000000",
+            symbolColor: "#241e18",
+            height: 46,
+          },
+        }
+      : {}),
     title: "Mitra",
     icon: path.join(__dirname, "../assets/mitra.png"),
     webPreferences: {

@@ -53,6 +53,7 @@ function mode() {
 }
 function paint(d) {
   current = d;
+  document.body.classList.toggle("title-overlay", !!d.titleOverlay);
   const names = {
     gemini: "Gemini Live",
     api: "OpenAI Realtime",

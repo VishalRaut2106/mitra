@@ -2387,8 +2387,14 @@ else
         refreshSettings();
         presence.refresh();
       });
-    presence = new Presence({ state: presenceState, choose, open: show, tr });
-    applyPresence();
+    presence = new Presence({
+      state: presenceState,
+      choose,
+      open: () => (hub ? hub.show() : show()),
+      window: () => hub?.window,
+      tr,
+    });
+    if (waylandOnly) applyPresence();
     updates.later = true;
     // macOS activates the app on its first launch. That must not reveal a
     // login start; a later Dock click still opens the bar.
@@ -2420,7 +2426,10 @@ else
     // A login launch waits in the tray; the shortcut and tray menu still work.
     bar.once("ready-to-show", () => {
       barReady = true;
-      if (startedAtLogin) return;
+      if (startedAtLogin) {
+        applyPresence();
+        return;
+      }
       if (!waylandOnly) {
         hub = mitra.start({
           stop,
@@ -2473,6 +2482,7 @@ else
             }
           },
         });
+        applyPresence();
         updates.schedule(config.automaticUpdates === true);
         return;
       }

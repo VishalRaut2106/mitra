@@ -290,7 +290,7 @@ h1 {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-tile);
   box-shadow: 0 16px 36px -14px var(--color-shadow);
-  color: #142038;
+  color: #241e18;
   display: block;
   overflow: hidden;
 }
@@ -324,7 +324,7 @@ h1 {
   letter-spacing: -0.01em;
 }
 .say p {
-  color: #44516b;
+  color: #5c5145;
   font-size: var(--size-caption);
   margin-top: 1px;
 }

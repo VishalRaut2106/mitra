@@ -45,8 +45,8 @@ function entries({ tr, busy, listening, fix, keys, updates, settings }) {
 
 // Where Mitra lives: the menu bar or tray, the Dock or taskbar, or both.
 class Presence {
-  constructor({ state, choose, open, tr }) {
-    Object.assign(this, { state, choose, open, tr });
+  constructor({ state, choose, open, window, tr }) {
+    Object.assign(this, { state, choose, open, window, tr });
     this.tip = "Mitra";
     ipcMain.on("menu:size", (event, height) => {
       if (event.sender !== this.menu?.webContents) return;
@@ -102,8 +102,15 @@ class Presence {
     this.tray.on("click", () => (mac ? this.popup() : this.open()));
     this.tray.on("right-click", () => this.popup());
   }
-  // Windows shows a button for a window, so keep an empty minimized one.
+  // Windows shows a button for a window; reuse the dashboard window when open.
   taskbar(on) {
+    const host = this.window?.();
+    if (host && !host.isDestroyed()) {
+      this.anchor?.destroy();
+      this.anchor = null;
+      host.setSkipTaskbar(!on);
+      return;
+    }
     if (!on) {
       this.anchor?.destroy();
       this.anchor = null;
@@ -137,6 +144,8 @@ class Presence {
   }
   quit() {
     this.quitting = true;
+    this.anchor?.destroy();
+    this.anchor = null;
   }
   setToolTip(text) {
     this.tip = text;
