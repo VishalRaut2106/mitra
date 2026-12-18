@@ -387,10 +387,48 @@ test("LocalVision strips markdown code fences and think blocks from local model 
   const { client, errors, done, actions } = onDevice([
     '<think>deciding</think>\n```json\n{"kind":"task"}\n```',
     '```json\n{"steps":[{"action":"scroll","dy":300,"effect":"none"}]}\n```',
-    "<think>finished</think>\n{\"answer\":\"Done\"}",
+    '<think>finished</think>\n{"answer":"Done"}',
   ]);
   await client.ask("Scroll down");
   assert.deepEqual(errors, []);
   assert.equal(actions.length, 1);
   assert.deepEqual(done, ["Done"]);
+});
+
+test("LocalVision caches model verification, sends fast Ollama options, and compacts local frames", async () => {
+  let showCalls = 0;
+  const chatPayloads = [];
+  const observed = [];
+  const replies = [
+    { answer: "", steps: [{ action: "scroll", dy: 300 }] },
+    { answer: "Done", steps: [] },
+  ];
+  const { client, errors, done } = setup(
+    {
+      provider: "ollama",
+      model: "qwen3-vl:2b-instruct",
+      observe: async (frame) => {
+        observed.push(frame);
+        return "";
+      },
+      compactFrame: () => "data:image/jpeg;base64,c21hbGw=",
+    },
+    async (url, init) => {
+      if (url.endsWith("/api/show")) {
+        showCalls++;
+        return ok({ capabilities: ["vision"] });
+      }
+      const body = JSON.parse(init.body);
+      chatPayloads.push(body);
+      return ok({ message: { content: JSON.stringify(replies.shift()) } });
+    },
+  );
+  await client.ask("scroll down twice");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(done, ["Done"]);
+  assert.equal(showCalls, 1);
+  assert.equal(observed[0], "data:image/jpeg;base64,YWJj");
+  assert.equal(chatPayloads[0].keep_alive, "15m");
+  assert.equal(chatPayloads[0].options.num_ctx, 4096);
+  assert.equal(chatPayloads[0].messages.at(-1).images[0], "c21hbGw=");
 });

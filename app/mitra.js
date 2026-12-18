@@ -1,4 +1,4 @@
-const { BrowserWindow, ipcMain, app } = require("electron");
+const { BrowserWindow, ipcMain, app, nativeImage } = require("electron");
 const path = require("node:path"),
   fs = require("node:fs"),
   { spawn } = require("node:child_process");
@@ -201,6 +201,11 @@ function start(adapter) {
   const area = require("electron").screen.getPrimaryDisplay().workArea;
   const width = Math.min(1060, area.width - 48),
     height = Math.min(738, area.height - 48);
+  const appIcon = (() => {
+    const p = path.join(__dirname, "../assets/mitra.png");
+    const img = nativeImage?.createFromPath?.(p);
+    return img && !img.isEmpty() ? img : p;
+  })();
   const w = new BrowserWindow({
     width,
     height,
@@ -222,7 +227,7 @@ function start(adapter) {
         }
       : {}),
     title: "Mitra",
-    icon: path.join(__dirname, "../assets/mitra.png"),
+    icon: appIcon,
     webPreferences: {
       preload: path.join(__dirname, "mitra-preload.js"),
       sandbox: true,
@@ -670,6 +675,12 @@ function start(adapter) {
     app.quit();
   });
   w.once("ready-to-show", () => {
+    if (windows) {
+      try {
+        w.setIcon(appIcon);
+        w.setSkipTaskbar(false);
+      } catch {}
+    }
     show();
     notify("ready", "Windows controller ready");
   });

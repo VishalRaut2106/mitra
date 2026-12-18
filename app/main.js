@@ -14,6 +14,8 @@ const {
   nativeImage,
   shell,
 } = require("electron");
+if (process.platform === "win32" && typeof app.setAppUserModelId === "function")
+  app.setAppUserModelId("app.mitra.desktop");
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
 const waylandOnly =
@@ -49,6 +51,7 @@ const { DeepSeek, deepseekModels } = require("./deepseek");
 const {
   ready,
   discover,
+  warmupOllama,
   transcribe,
   endpoint,
   usePackagedWhisper,
@@ -782,6 +785,8 @@ handle("connect", async (choice) => {
   chosen = "";
   stop();
   refreshSettings();
+  if (connection === "ollama")
+    warmupOllama(modelSettings(next, providerEnv).ollama);
   // “Never ask” was a choice for the AI they had. Say that it ended.
   if (next.reviewMode !== before)
     end("notice", {
@@ -1750,6 +1755,18 @@ let chosen = "";
 function configured() {
   return Boolean(config.provider || availableKey(config, providerEnv));
 }
+function compactLocalFrame(frame) {
+  try {
+    let img = nativeImage.createFromDataURL(frame);
+    if (img.isEmpty()) return frame;
+    const { width, height } = img.getSize();
+    if (Math.max(width, height) > 960)
+      img = img.resize(width >= height ? { width: 960 } : { height: 960 });
+    return "data:image/jpeg;base64," + img.toJPEG(72).toString("base64");
+  } catch {
+    return frame;
+  }
+}
 function connect() {
   if (waylandOnly) throw Error(tr(localOnlyMessage));
   if (!configured())
@@ -1795,6 +1812,7 @@ function connect() {
     model: modelSettings(config, providerEnv)[mode],
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
+    ...(Client === LocalVision ? { compactFrame: compactLocalFrame } : {}),
     speed: config.speed,
     selected: (model) => {
       chosen = model;
@@ -2259,7 +2277,11 @@ function windowFor(file, options) {
     show: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    icon: path.join(__dirname, "../assets/mitra.png"),
+    icon: (() => {
+      const p = path.join(__dirname, "../assets/mitra.png");
+      const img = nativeImage?.createFromPath?.(p);
+      return img && !img.isEmpty() ? img : p;
+    })(),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       sandbox: true,
@@ -2591,6 +2613,8 @@ else
         });
         applyPresence();
         updates.schedule(config.automaticUpdates === true);
+        if (configured() && provider() === "ollama")
+          warmupOllama(modelSettings(config, providerEnv).ollama);
         return;
       }
       if (!waylandOnly && !config.onboarded)
