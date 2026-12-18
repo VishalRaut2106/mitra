@@ -47,6 +47,7 @@ function start(adapter) {
     idle,
     pending = false;
   const state = () => ({
+    version: app.getVersion(),
     ...adapter.state(),
     theme: nativeTheme.themeSource,
     wake: wakeState,
