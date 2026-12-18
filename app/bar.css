@@ -1,5 +1,6 @@
 /* Mitra Spotlight-style floating command bar and inline settings sheet. */
 #bar {
+  -webkit-app-region: drag;
   border-radius: var(--radius-sheet);
   margin: 0 auto;
   overflow: hidden;
@@ -7,7 +8,9 @@
   width: 240px;
 }
 #command {
+  -webkit-app-region: drag;
   align-items: center;
+  cursor: grab;
   display: flex;
   gap: 9px;
   height: 42px;
@@ -16,13 +19,38 @@
 #command img {
   -webkit-app-region: drag;
   border-radius: 6px;
+  cursor: grab;
   flex: none;
   height: 24px;
   width: 24px;
 }
+#wave,
+#words,
+#mark,
+#rec {
+  -webkit-app-region: drag;
+  cursor: grab;
+}
+#bar button,
+#bar input,
+#bar textarea,
+#bar select,
+#bar a,
+#bar label,
+#bar [role="button"],
+#bar [role="switch"],
+#bar [role="radio"],
+#bar .ln,
+#bar .reply,
+#bar #sheet,
+#bar #settings {
+  -webkit-app-region: no-drag;
+}
 #prompt {
+  -webkit-app-region: no-drag;
   background: none;
   border: 0;
+  cursor: text;
   flex: 1;
   min-width: 0;
   outline: 0;
@@ -96,9 +124,11 @@
   display: none;
 }
 .head {
+  -webkit-app-region: drag;
   align-items: center;
   background: inherit;
   border-bottom: 1px solid var(--color-line);
+  cursor: grab;
   display: flex;
   font-size: var(--size-heading);
   font-weight: 640;
@@ -107,6 +137,10 @@
   letter-spacing: -0.015em;
   margin: 0 -16px 8px;
   padding: 0 16px 0 8px;
+}
+.sh {
+  -webkit-app-region: drag;
+  cursor: grab;
 }
 .head .rnd {
   background: none;

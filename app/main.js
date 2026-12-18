@@ -902,11 +902,19 @@ handle("testAccess", async () => {
   return state;
 });
 const layout = new BarBounds();
+let positioningBar = false;
+let saveBarPosTimer;
 function position(size) {
   const bounds = bar.getBounds();
   const next = layout.fit(screen, bounds, size);
-  if (Object.keys(next).some((key) => next[key] !== bounds[key]))
-    bar.setBounds(next);
+  if (Object.keys(next).some((key) => next[key] !== bounds[key])) {
+    positioningBar = true;
+    try {
+      bar.setBounds(next);
+    } finally {
+      positioningBar = false;
+    }
+  }
   // macOS draws the shadow from the shape of the window's contents.
   if (mac) bar.invalidateShadow();
 }
@@ -2251,6 +2259,7 @@ function windowFor(file, options) {
     show: false,
     alwaysOnTop: true,
     skipTaskbar: true,
+    icon: path.join(__dirname, "../assets/mitra.png"),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       sandbox: true,
@@ -2275,6 +2284,7 @@ function cleanup() {
   stopActiveWatch = null;
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
+  clearTimeout(saveBarPosTimer);
   clearTimeout(clearMarks);
   updates.schedule(false);
   driver.close?.();
@@ -2390,7 +2400,40 @@ else
       bar.on("blur", () => {
         previous = undefined;
       });
-    bar.setBounds(layout.place(primary().workArea, null));
+    const savedPos =
+      !waylandOnly &&
+      Number.isFinite(config.barPosition?.x) &&
+      Number.isFinite(config.barPosition?.y)
+        ? {
+            x: Math.round(config.barPosition.x),
+            y: Math.round(config.barPosition.y),
+            ...compact,
+          }
+        : null;
+    positioningBar = true;
+    try {
+      bar.setBounds(
+        savedPos
+          ? layout.fit(screen, savedPos, compact)
+          : layout.place(primary().workArea, null),
+      );
+    } finally {
+      positioningBar = false;
+    }
+    if (!waylandOnly) {
+      bar.on("moved", () => {
+        if (positioningBar || !bar || bar.isDestroyed()) return;
+        const b = bar.getBounds();
+        layout.fit(screen, b, { width: b.width, height: b.height });
+        clearTimeout(saveBarPosTimer);
+        saveBarPosTimer = setTimeout(() => {
+          if (!bar || bar.isDestroyed() || !configPath) return;
+          const pos = bar.getBounds();
+          write({ ...config, barPosition: { x: pos.x, y: pos.y } });
+        }, 250);
+        saveBarPosTimer.unref?.();
+      });
+    }
     if (process.platform === "win32")
       stopActiveWatch = watchActiveWindow(bar, () => {
         previous = driver.active();

@@ -94,6 +94,7 @@ class Setup {
       hasShadow: mac,
       show: false,
       title: "Mitra",
+      icon: path.join(__dirname, "../assets/mitra.png"),
       webPreferences: {
         preload: path.join(__dirname, "setup-preload.js"),
         sandbox: true,

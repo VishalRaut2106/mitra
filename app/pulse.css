@@ -66,14 +66,12 @@ body {
   opacity: 1;
   transform: none;
 }
-svg {
+#card img {
   flex: none;
-  width: 21px;
-  height: 21px;
-  fill: var(--ink);
-}
-svg .accent {
-  fill: var(--listen);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
 }
 div {
   flex: 1;
