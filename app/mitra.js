@@ -577,11 +577,24 @@ function start(adapter) {
       return;
     }
     if (
-      !["bar", "voice", "ai", "main", "ask", "send", "key", "server"].includes(
-        op,
-      )
+      ![
+        "bar",
+        "voice",
+        "ai",
+        "main",
+        "ask",
+        "send",
+        "key",
+        "server",
+        "update",
+        "check-updates",
+      ].includes(op)
     )
       return;
+    if (op === "update" || op === "check-updates") {
+      await adapter.dispatch(op);
+      return state();
+    }
     const id = ++generation;
     const text = op === "send" && typeof data === "string" ? data.trim() : "";
     if (op === "send" && (!text || text.length > 1500))
