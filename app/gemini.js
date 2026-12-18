@@ -279,7 +279,7 @@ class Gemini {
     // Cancel a running batch locally while the provider detects the new turn.
     if (!this.direct && this.turn) {
       this.loud = isLoud(data) ? this.loud + 1 : 0;
-      if (this.loud >= 4) this.barge();
+      if (this.loud >= 8) this.barge();
     }
   }
   begin() {

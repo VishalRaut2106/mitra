@@ -16,6 +16,8 @@ $grammar=[System.Speech.Recognition.GrammarBuilder]::new()
 $grammar.Culture=$culture
 $grammar.Append([System.Speech.Recognition.Choices]::new($phrases.ToArray()))
 $engine.LoadGrammar([System.Speech.Recognition.Grammar]::new($grammar))
+$engine.InitialSilenceTimeout=[TimeSpan]::Zero
+$engine.EndSilenceTimeout=[TimeSpan]::FromMilliseconds(220)
 try {
  if($TestAudio){
    $voice=[System.Speech.Synthesis.SpeechSynthesizer]::new()
@@ -35,9 +37,19 @@ try {
    exit
  }
  $engine.SetInputToDefaultAudioDevice()
+ $done=[Threading.ManualResetEventSlim]::new($false)
+ $engine.add_SpeechRecognized({
+   param($sender, $e)
+   $r=$e.Result
+   if($null -eq $r){ return }
+   $need=if($r.Text -match 'mitra|mithra|meetra'){ 0.62 }else{ 0.78 }
+   if($r.Confidence -ge $need){ [Console]::WriteLine('HEARD '+$r.Text) }
+ })
+ $engine.add_RecognizeCompleted({ $done.Set() })
+ $engine.RecognizeAsync([System.Speech.Recognition.RecognizeMode]::Multiple)
  [Console]::WriteLine('READY')
- while($true){
-   $r=$engine.Recognize([TimeSpan]::FromSeconds(5))
-   if($null -ne $r -and $r.Confidence -ge 0.76){[Console]::WriteLine('HEARD '+$r.Text)}
- }
-} finally {$engine.Dispose()}
+ $done.Wait()
+} finally {
+ try{$engine.RecognizeAsyncCancel()}catch{}
+ $engine.Dispose()
+}

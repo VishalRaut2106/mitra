@@ -25,7 +25,11 @@ function google(key, model, preferences) {
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         realtimeInputConfig: {
-          automaticActivityDetection: { silenceDurationMs: 260 },
+          automaticActivityDetection: {
+            silenceDurationMs: 550,
+            startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
+            endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+          },
         },
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
@@ -117,7 +121,12 @@ function router(key, model, preferences) {
         audio: {
           input: {
             format: { type: "audio/pcm", rate: 24000 },
-            turn_detection: { type: "server_vad", silence_duration_ms: 260 },
+            turn_detection: {
+              type: "server_vad",
+              threshold: 0.72,
+              prefix_padding_ms: 300,
+              silence_duration_ms: 550,
+            },
           },
         },
       },

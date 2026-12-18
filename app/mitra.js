@@ -145,6 +145,7 @@ function start(adapter) {
           return;
         }
         if (cmd === "wake" && !cloud) {
+          if (!w.isDestroyed() && (!w.isVisible() || w.isMinimized())) show();
           notify("wake", "Listening for commands for 30 seconds");
           return;
         }
@@ -174,8 +175,12 @@ function start(adapter) {
             await web(cmd);
             return;
           }
-          if (w.isFocused()) w.minimize();
-          await new Promise((r) => setTimeout(r, 400));
+          if (!w.isDestroyed() && w.isFocused()) {
+            w.minimize();
+            for (let i = 0; i < 8 && w.isFocused(); i++)
+              await new Promise((r) => setTimeout(r, 50));
+          }
+          await new Promise((r) => setTimeout(r, 250));
           if (
             token !== generation ||
             w.isDestroyed() ||
@@ -625,8 +630,12 @@ function start(adapter) {
           ? "Voice requested"
           : "Command submitted",
     );
-    w.minimize();
-    await new Promise((r) => setTimeout(r, 360));
+    if (!w.isDestroyed() && w.isFocused()) {
+      w.minimize();
+      for (let i = 0; i < 8 && w.isFocused(); i++)
+        await new Promise((r) => setTimeout(r, 45));
+    }
+    if (op !== "voice") await new Promise((r) => setTimeout(r, 180));
     if (id === generation && !w.isDestroyed()) await adapter.dispatch(op, text);
   });
   w.once("closed", () => {

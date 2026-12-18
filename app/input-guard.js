@@ -45,13 +45,18 @@ function watchMovement(mode) {
 // Windows sends a click wherever the cursor is. Use the user's tolerance to
 // decide whether to retry a drifting pointer, never to accept a nearby click.
 function alignWindowsPointer(target, current, screen, move, mode) {
-  const atTarget = (p) => p.x === target.x && p.y === target.y;
-  if (atTarget(current)) return;
   const physical = screen.dipToScreenPoint(target);
+  const expected = screen.screenToDipPoint
+    ? screen.screenToDipPoint(physical)
+    : target;
+  const atTarget = (p) =>
+    (p.x === target.x && p.y === target.y) ||
+    (p.x === expected.x && p.y === expected.y);
+  if (atTarget(current)) return;
   move(physical);
   const observed = screen.getCursorScreenPoint();
   if (atTarget(observed)) return;
-  if (mode && !movedDuringAction(mode, target, observed)) {
+  if (mode && !movedDuringAction(mode, expected, observed)) {
     move(physical);
     if (atTarget(screen.getCursorScreenPoint())) return;
   }

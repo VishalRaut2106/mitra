@@ -998,6 +998,7 @@ async function release() {
     return;
   }
   bar.blur();
+  if (!waylandOnly && bar.isFocused()) bar.hide();
   if (previous) driver.focus?.(previous);
 }
 function watchEscape() {
@@ -1506,10 +1507,13 @@ async function execute(steps, localOnly, resolveStep) {
           const wait = started + point.t - performance.now();
           if (wait > 0) await delay(wait);
           await check();
-          last = { x: point.x, y: point.y };
-          await driver.move(
-            mac || compositor ? last : screen.dipToScreenPoint(last),
-          );
+          const physical =
+            mac || compositor ? point : screen.dipToScreenPoint(point);
+          last =
+            !mac && !compositor && screen.screenToDipPoint
+              ? screen.screenToDipPoint(physical)
+              : { x: point.x, y: point.y };
+          await driver.move(physical);
         }
         if (a.includes("click"))
           await delay(windows ? settleBeforeClick() : 15);
@@ -2473,10 +2477,16 @@ else
           dispatch: async (op, text) => {
             if (op === "update") return updates.install();
             if (op === "check-updates") return updates.check();
-            await show();
-            ui("prepare");
-            if (op === "voice") ui("listen");
-            else if (op === "send") {
+            if (op === "voice") {
+              await show();
+              ui("prepare");
+              ui("listen");
+              return;
+            }
+            if (op === "send") {
+              if (bar && !bar.isDestroyed() && !bar.isVisible())
+                bar.showInactive();
+              ui("busy", true);
               request = text;
               await run(text);
             }

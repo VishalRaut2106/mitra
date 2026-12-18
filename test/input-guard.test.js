@@ -293,3 +293,26 @@ test("Windows retries transient stick drift once and requires an exact final cur
     assert.deepEqual(moves, Array(attempts).fill(point(-1000, 600)));
   }
 });
+
+test("Windows alignment accepts fractional DPI round-trip coordinates without false off-target pauses", () => {
+  const target = point(601, 401);
+  const scale = 1.25;
+  const rounded = point(600, 401);
+  const screen = {
+    dipToScreenPoint: ({ x, y }) =>
+      point(Math.round(x * scale), Math.round(y * scale)),
+    screenToDipPoint: () => rounded,
+    getCursorScreenPoint: () => rounded,
+  };
+  const moves = [];
+  assert.doesNotThrow(() =>
+    alignWindowsPointer(
+      target,
+      rounded,
+      screen,
+      (p) => moves.push(p),
+      "standard",
+    ),
+  );
+  assert.deepEqual(moves, []);
+});
