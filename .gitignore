@@ -5,6 +5,7 @@ release/
 out/
 vendor/
 coverage/
+media/
 
 # Secrets: never commit keys, tokens or certificates
 .env
