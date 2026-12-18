@@ -109,6 +109,14 @@ function quartz() {
 function windows() {
   const lib = ffi.load("user32.dll");
   const move = lib.func("int SetCursorPos(int, int)");
+  const getCursor = lib.func("int GetCursorPos(void *)");
+  const metrics = lib.func("int GetSystemMetrics(int)");
+  let getDpi = null;
+  try {
+    getDpi = lib.func("uint32_t GetDpiForSystem()");
+  } catch {
+    getDpi = null;
+  }
   const mouse = lib.func(
     "void mouse_event(uint32_t, uint32_t, uint32_t, uint32_t, uintptr_t)",
   );
@@ -136,6 +144,33 @@ function windows() {
     enterHeld: () => held(13) < 0,
     waitForApprovalRelease: (options) => waitForApprovalRelease(held, options),
     waitForEnterRelease: (options) => waitForEnterRelease(held, options),
+    cursorPos: () => {
+      const b = Buffer.alloc(8);
+      if (!getCursor(b)) return null;
+      return { x: b.readInt32LE(0), y: b.readInt32LE(4) };
+    },
+    displayMetrics: () => {
+      const primaryWidth = metrics(0);
+      const primaryHeight = metrics(1);
+      const vx = metrics(76);
+      const vy = metrics(77);
+      const vw = metrics(78);
+      const vh = metrics(79);
+      let dpi = 0;
+      try {
+        dpi = getDpi ? getDpi() : 0;
+      } catch {
+        dpi = 0;
+      }
+      return {
+        dpi: dpi > 0 ? dpi : null,
+        scale: dpi > 0 ? dpi / 96 : null,
+        primaryWidth: primaryWidth > 0 ? primaryWidth : null,
+        primaryHeight: primaryHeight > 0 ? primaryHeight : null,
+        virtualBounds:
+          vw > 0 && vh > 0 ? { x: vx, y: vy, width: vw, height: vh } : null,
+      };
+    },
     move: (p) => {
       if (!move(p.x, p.y)) throw Error("Windows could not move the pointer.");
     },

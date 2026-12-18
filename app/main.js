@@ -111,6 +111,7 @@ const {
   alignWindowsPointer,
   typeWindowsText,
 } = require("./input-guard");
+const { calibrateDisplay } = require("./display-dpi");
 const { language, translate } = require("./i18n");
 let locale = "en";
 const tr = (text, values) => translate(locale, text, values);
@@ -310,6 +311,21 @@ function problem(message) {
   );
 }
 const primary = () => screen.getPrimaryDisplay();
+let displayProfile = null;
+function refreshDisplayProfile() {
+  if (waylandOnly || compositor) return null;
+  try {
+    displayProfile = calibrateDisplay({
+      screen,
+      driver,
+      platform: process.platform,
+      compositor,
+    });
+  } catch {
+    displayProfile = null;
+  }
+  return displayProfile;
+}
 // On GNOME the person picks which display to share.
 const shared = () => {
   if (!driver.gnome) return primary();
@@ -329,9 +345,11 @@ const guard = new Guard({
     const display = primary();
     if (mac) return display.bounds;
     if (linux && display.scaleFactor !== 1) return null;
-    return linux
-      ? display.bounds
-      : screen.dipToScreenRect(null, display.bounds);
+    if (linux) return display.bounds;
+    return (
+      (displayProfile || refreshDisplayProfile())?.uiaBounds() ||
+      screen.dipToScreenRect(null, display.bounds)
+    );
   },
   showLabel: mark,
   read: () => media("frame"),
@@ -590,6 +608,7 @@ function settings() {
     platform: process.platform,
     hypr: !!driver.hypr,
     gnome: !!driver.gnome,
+    display: (displayProfile || refreshDisplayProfile())?.summary() || null,
     permissions: permissionState(),
   };
 }
@@ -1324,6 +1343,15 @@ async function execute(steps, localOnly, resolveStep) {
   const token = epoch;
   const { signal } = guard;
   const bounds = compositor ? await driver.monitor() : primary().bounds;
+  const profile = compositor
+    ? calibrateDisplay({ compositor: true, compositorBounds: bounds })
+    : refreshDisplayProfile() ||
+      calibrateDisplay({
+        screen,
+        driver,
+        platform: process.platform,
+        compositor: false,
+      });
   const mode = pointerMode(config.pointerMode);
   let last = await cursor(),
     result = "";
@@ -1478,18 +1506,11 @@ async function execute(steps, localOnly, resolveStep) {
       }
       if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
         throw Error("Allow Accessibility in Settings to control apps.");
+      let finalMovePoint = null;
       if (s.x != null && (a === "move" || pointerInput)) {
-        const p = {
-          x:
-            bounds.x +
-            Math.min(bounds.width - 1, Math.round((s.x * bounds.width) / 1000)),
-          y:
-            bounds.y +
-            Math.min(
-              bounds.height - 1,
-              Math.round((s.y * bounds.height) / 1000),
-            ),
-        };
+        const mapped = profile.targetForPercent(s.x, s.y);
+        const p = mapped.logical;
+        finalMovePoint = mapped.movePoint;
         const start = last;
         const windows = process.platform === "win32";
         // On Windows the pointer travels like a hand: curved, eased, timed by
@@ -1502,17 +1523,22 @@ async function execute(steps, localOnly, resolveStep) {
               y: Math.round(start.y + ((p.y - start.y) * (i + 1)) / frames),
               t: i * 12,
             }));
+        const finalRoutePoint = route.at(-1);
         const started = performance.now();
         for (const point of route) {
           const wait = started + point.t - performance.now();
           if (wait > 0) await delay(wait);
           await check();
           const physical =
-            mac || compositor ? point : screen.dipToScreenPoint(point);
+            mac || compositor
+              ? point
+              : point === finalRoutePoint && finalMovePoint
+                ? finalMovePoint
+                : profile.dipToMovePoint(point);
           last =
-            !mac && !compositor && screen.screenToDipPoint
-              ? screen.screenToDipPoint(physical)
-              : { x: point.x, y: point.y };
+            mac || compositor
+              ? { x: point.x, y: point.y }
+              : profile.movePointToDip(physical);
           await driver.move(physical);
         }
         if (a.includes("click"))
@@ -1529,18 +1555,26 @@ async function execute(steps, localOnly, resolveStep) {
           observed = await check();
         }
         if (process.platform === "win32")
-          alignWindowsPointer(last, observed, screen, driver.move, mode);
+          alignWindowsPointer(last, observed, screen, driver.move, mode, {
+            calibration: profile,
+            moveTarget: finalMovePoint,
+            readNativeCursor: driver.cursorPos,
+          });
       }
       if (a.includes("click")) {
         if (!localOnly) {
           const clickPoint =
             process.platform === "win32"
-              ? screen.dipToScreenPoint(last)
+              ? finalMovePoint || profile.dipToMovePoint(last)
               : undefined;
           await guard.recheck(before, s, clickPoint);
           const current = await check();
           if (process.platform === "win32")
-            alignWindowsPointer(last, current, screen, driver.move, mode);
+            alignWindowsPointer(last, current, screen, driver.move, mode, {
+              calibration: profile,
+              moveTarget: finalMovePoint,
+              readNativeCursor: driver.cursorPos,
+            });
         }
         await driver.click(
           last,
@@ -2422,11 +2456,18 @@ else
       if (bar.isDestroyed()) return;
       if (busy || reviewing() || numbers.active || numberedEpoch === epoch)
         stop(tr("Display changed. Ask again."));
+      refreshDisplayProfile();
+      if (overlay && !overlay.isDestroyed() && !driver.gnome) {
+        try {
+          overlay.setBounds(primary().bounds);
+        } catch {}
+      }
       position();
     }
+    refreshDisplayProfile();
     screen.on("display-metrics-changed", displayChanged);
     screen.on("display-removed", displayChanged);
-    if (waylandOnly) screen.on("display-added", displayChanged);
+    screen.on("display-added", displayChanged);
     // A login launch waits in the tray; the shortcut and tray menu still work.
     bar.once("ready-to-show", () => {
       barReady = true;
@@ -2448,6 +2489,8 @@ else
             voice: !!voice,
             review: reviewMode(),
             shortcut: shortcut ? labels(shortcut).join(" + ") : "",
+            display:
+              (displayProfile || refreshDisplayProfile())?.summary() || null,
             version: app.isPackaged
               ? app.getVersion()
               : require("../package.json").version,

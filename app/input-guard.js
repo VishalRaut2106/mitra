@@ -44,14 +44,44 @@ function watchMovement(mode) {
 
 // Windows sends a click wherever the cursor is. Use the user's tolerance to
 // decide whether to retry a drifting pointer, never to accept a nearby click.
-function alignWindowsPointer(target, current, screen, move, mode) {
-  const physical = screen.dipToScreenPoint(target);
-  const expected = screen.screenToDipPoint
-    ? screen.screenToDipPoint(physical)
-    : target;
-  const atTarget = (p) =>
+function alignWindowsPointer(
+  target,
+  current,
+  screen,
+  move,
+  mode,
+  options = {},
+) {
+  const { calibration, moveTarget, readNativeCursor } = options || {};
+  const physical =
+    moveTarget ||
+    (calibration
+      ? calibration.dipToMovePoint(target)
+      : screen.dipToScreenPoint(target));
+  const expected = calibration
+    ? calibration.movePointToDip(physical)
+    : screen.screenToDipPoint
+      ? screen.screenToDipPoint(physical)
+      : target;
+  const dipAligned = (p) =>
     (p.x === target.x && p.y === target.y) ||
     (p.x === expected.x && p.y === expected.y);
+  const nativeAligned = (p) => {
+    if (typeof readNativeCursor !== "function") return false;
+    try {
+      const actual = readNativeCursor();
+      if (!actual) return false;
+      return (
+        Math.abs(actual.x - physical.x) <= 1 &&
+        Math.abs(actual.y - physical.y) <= 1 &&
+        Math.abs(p.x - expected.x) <= 1 &&
+        Math.abs(p.y - expected.y) <= 1
+      );
+    } catch {
+      return false;
+    }
+  };
+  const atTarget = (p) => dipAligned(p) || nativeAligned(p);
   if (atTarget(current)) return;
   move(physical);
   const observed = screen.getCursorScreenPoint();
