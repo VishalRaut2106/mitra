@@ -2435,7 +2435,9 @@ else
             voice: !!voice,
             review: reviewMode(),
             shortcut: shortcut ? labels(shortcut).join(" + ") : "",
-            version: app.getVersion(),
+            version: app.isPackaged
+              ? app.getVersion()
+              : require("../package.json").version,
             update: availableUpdate
               ? {
                   ...availableUpdate,

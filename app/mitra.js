@@ -46,8 +46,9 @@ function start(adapter) {
     wakeMode = null,
     idle,
     pending = false;
+  const pkgVersion = require("../package.json").version;
   const state = () => ({
-    version: app.getVersion(),
+    version: app.isPackaged ? app.getVersion() : pkgVersion,
     ...adapter.state(),
     theme: nativeTheme.themeSource,
     wake: wakeState,
