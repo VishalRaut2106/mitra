@@ -88,18 +88,26 @@ function paint(d) {
   $("demo").hidden = !d.lab;
   if (typeof d.sound === "boolean") $("sound").checked = d.sound;
   const upd = d.update;
-  if ($("updateBtn")) {
-    $("updateBtn").hidden = !upd;
-    if (upd) {
-      const busyUpd = !!upd.progress;
-      $("updateBtn").disabled = busyUpd;
-      $("updateBtn").textContent = busyUpd
-        ? upd.progress +
-          (typeof upd.percent === "number" ? " · " + upd.percent + "%" : "")
-        : "Update Mitra" + (upd.version ? " · v" + upd.version : "");
-      if (d.kind === "update" && upd.version)
-        toast("Mitra v" + upd.version + " is available — click Update Mitra");
-    }
+  const ver = d.version || "0.5.0";
+  const badge = $("versionBadge");
+  if (badge) {
+    const busyUpd = !!upd?.progress;
+    const hasUpdate = Boolean(upd && upd.version);
+    badge.classList.toggle("has-update", hasUpdate || busyUpd);
+    badge.disabled = busyUpd;
+    badge.textContent = busyUpd
+      ? typeof upd.percent === "number"
+        ? "Update · " + upd.percent + "%"
+        : "Updating…"
+      : hasUpdate
+        ? "Update"
+        : "v" + ver;
+    badge.title = hasUpdate
+      ? "Update available: v" + upd.version + " — Click to update Mitra"
+      : "Mitra v" + ver + " · Click to check for updates";
+    badge.onclick = () => action(hasUpdate ? "update" : "check-updates");
+    if (d.kind === "update" && upd?.version)
+      toast("Mitra v" + upd.version + " is available — click Update");
   }
   // With a live voice model, Hey Mitra should start the AI by default.
   if (

@@ -87,6 +87,7 @@ const bridgeScript = `(() => {
     chime: [],
   };
   const state = {
+    version: "${require("../package.json").version}",
     theme: "light",
     provider: "local",
     model: "",
