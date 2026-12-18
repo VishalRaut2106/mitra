@@ -11,7 +11,11 @@ function translateCommand(s) {
   const raw = command.trimEnd();
   const exact = {
     "neeche karo": "scroll down",
+    "neeche scroll karo": "scroll down",
+    "scroll down karo": "scroll down",
     "upar karo": "scroll up",
+    "upar scroll karo": "scroll up",
+    "scroll up karo": "scroll up",
     "agla tab": "next tab",
     "pichla tab": "previous tab",
     "numbers dikhao": "show numbers",

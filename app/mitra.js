@@ -5,19 +5,19 @@ const path = require("node:path"),
 
 const { translateCommand, search } = require("./mitra-commands");
 function chrome() {
-  for (const key of ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]) {
-    const root = process.env[key];
-    if (!root) continue;
-    const exe = path.join(
-      root,
-      "Google",
-      "Chrome",
-      "Application",
-      "chrome.exe",
-    );
-    if (fs.existsSync(exe)) return exe;
+  const candidates = [
+    ["Google", "Chrome", "Application", "chrome.exe"],
+    ["Microsoft", "Edge", "Application", "msedge.exe"],
+  ];
+  for (const parts of candidates) {
+    for (const key of ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]) {
+      const root = process.env[key];
+      if (!root) continue;
+      const exe = path.join(root, ...parts);
+      if (fs.existsSync(exe)) return exe;
+    }
   }
-  throw Error("Chrome installation not found.");
+  throw Error("Chrome or Edge installation not found.");
 }
 // PowerShell can't read scripts inside the app archive. They ship unpacked.
 const script = (name) =>

@@ -198,6 +198,14 @@ test("the private model only starts when all of it is here", async (t) => {
   const device = new OnDevice({ folder: dir, server, memory: 8 * 2 ** 30 });
   assert.equal(device.state().state, "idle");
   assert.equal(device.state().memory, 8);
+  assert.equal(
+    new OnDevice({ folder: dir, server, memory: 7.36 * 2 ** 30 }).state().memory,
+    8,
+  );
+  assert.equal(
+    new OnDevice({ folder: dir, server, memory: 6 * 2 ** 30 }).state().memory,
+    6,
+  );
   await assert.rejects(device.start(), /isn’t here yet/);
   // Sparse files stand in for 1.9 GB of weights.
   for (const { name, size } of model.files) {

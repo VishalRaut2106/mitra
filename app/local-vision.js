@@ -97,11 +97,28 @@ const repeats = (before, now) =>
     );
   });
 
+// Strip reasoning tags or markdown code fences that small local models add.
+function stripWrapper(raw) {
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "")
+    .trim();
+}
+function parseJson(raw) {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return JSON.parse(stripWrapper(raw));
+  }
+}
+
 // A point request can only draw a label. Never turn a guessed position into a click.
 function marker(content, text) {
   const match =
     /^\[\s*(?:\(\s*(\d{1,4})\s*,\s*(\d{1,4})\s*\)|(\d{1,4})\s*,\s*(\d{1,4}))\s*\]$/.exec(
-      content.trim(),
+      stripWrapper(content),
     );
   if (!match) throw Error("I couldn’t locate that control.");
   return validate([
@@ -296,7 +313,7 @@ class LocalVision {
         this.arm();
         this.status("Looking…");
         await this.server();
-        const { kind } = JSON.parse(
+        const { kind } = parseJson(
           await this.complete(
             [
               { role: "system", content: sortingRules },
@@ -376,7 +393,7 @@ class LocalVision {
         }
         let reply;
         try {
-          reply = JSON.parse(content);
+          reply = parseJson(content);
         } catch {
           throw Error(
             "The local model didn’t return valid JSON. Try a shorter request or a different model.",

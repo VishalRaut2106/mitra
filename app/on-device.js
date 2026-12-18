@@ -104,10 +104,11 @@ class OnDevice {
   }
   state() {
     const ready = this.complete();
+    const gb = this.memory / 2 ** 30;
     return {
       supported: this.server.available(),
-      // Sold as 8 GB, reported as slightly less or more.
-      memory: Math.round(this.memory / 2 ** 30),
+      // Sold as 8 GB, reported as slightly less or more (e.g. iGPU reservation).
+      memory: gb >= 7 && gb < 8 ? 8 : Math.round(gb),
       storage: this.free(),
       needs,
       have: ready || !!this.job,

@@ -107,6 +107,7 @@ async function serverRequest(root, path, key, request, data, ms = 8000) {
   return response.json();
 }
 async function sees(root, model, key, request) {
+  const timeoutMs = isLoopback(new URL(root).hostname) ? 90000 : 60000;
   try {
     const reply = await serverRequest(
       root,
@@ -129,7 +130,7 @@ async function sees(root, model, key, request) {
           },
         ],
       },
-      60000,
+      timeoutMs,
     );
     const text = reply?.choices?.[0]?.message?.content;
     return typeof text === "string" && /red\b[\s\S]*\bblue/i.test(text);

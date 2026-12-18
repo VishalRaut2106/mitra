@@ -382,3 +382,15 @@ test("stopping the private model while it sorts prevents everything after it", a
   assert.deepEqual(setupResult.done, []);
   assert.deepEqual(setupResult.errors, []);
 });
+
+test("LocalVision strips markdown code fences and think blocks from local model JSON", async () => {
+  const { client, errors, done, actions } = onDevice([
+    '<think>deciding</think>\n```json\n{"kind":"task"}\n```',
+    '```json\n{"steps":[{"action":"scroll","dy":300,"effect":"none"}]}\n```',
+    "<think>finished</think>\n{\"answer\":\"Done\"}",
+  ]);
+  await client.ask("Scroll down");
+  assert.deepEqual(errors, []);
+  assert.equal(actions.length, 1);
+  assert.deepEqual(done, ["Done"]);
+});

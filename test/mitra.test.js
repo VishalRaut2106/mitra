@@ -32,6 +32,10 @@ test("Hinglish and Hindi shortcuts", () => {
     assert.equal(v.text, text);
   }
   assert.equal(local("upar karo").dy, -600);
+  assert.equal(local("neeche scroll karo").dy, 600);
+  assert.equal(local("scroll down karo").dy, 600);
+  assert.equal(local("upar scroll karo").dy, -600);
+  assert.equal(local("scroll up karo").dy, -600);
   assert.equal(translateCommand("numbers dikhao"), "show numbers");
   assert.equal(translateCommand("4 pe click karo"), "click 4");
 });
