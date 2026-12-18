@@ -1,12 +1,10 @@
 # Builds Mitra for Windows and macOS and attaches the files to a GitHub release.
 # Automatically reads the version from package.json and verifies package-lock.json matches.
-# Triggers automatically when package.json / package-lock.json is pushed on main, on v* tags, or via Run workflow.
+# Run by pushing a matching v* tag or clicking "Run workflow" in the Actions tab.
 name: Release
 
 on:
   push:
-    branches: ["main"]
-    paths: ["package.json", "package-lock.json"]
     tags: ["v*"]
   workflow_dispatch:
 
