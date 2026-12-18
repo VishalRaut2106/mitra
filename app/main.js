@@ -234,17 +234,24 @@ const ui = (name, data) => {
       hub.notify("review", "Waiting for your approval");
     if (name === "reset") hub.notify("stop", "Desktop controls stopped");
     if (name === "prefs") hub.notify("prefs");
-    if (name === "end")
+    if (name === "end") {
+      const noticeText =
+        data.kind === "notice" && data.notice
+          ? [data.notice.title, data.notice.text].filter(Boolean).join(" — ")
+          : "";
       hub.notify(
         data.kind,
-        {
-          done: "Task complete",
-          reply: "Response received",
-          notice: "Check Dynamic Island",
-          missed: "Try again",
-          paused: "Paused for review",
-        }[data.kind] || "Response available",
+        noticeText ||
+          {
+            done: "Task complete",
+            reply: "Response received",
+            notice: "Check Dynamic Island",
+            missed: "Try again",
+            paused: "Paused for review",
+          }[data.kind] ||
+          "Response available",
       );
+    }
   }
   return bar && !bar.isDestroyed() && bar.webContents.send("ui", name, data);
 };
@@ -2485,6 +2492,7 @@ else
               ? modelSettings(config, providerEnv)[provider()] || chosen
               : "",
             direct: configured() && hearsDirectly() && config.voice !== false,
+            voiceEnabled: config.voice !== false,
             active: !!(busy || voice || reviewing()),
             voice: !!voice,
             review: reviewMode(),
@@ -2521,7 +2529,10 @@ else
             if (op === "update") return updates.install();
             if (op === "check-updates") return updates.check();
             if (op === "voice") {
-              await show();
+              if (!bar || bar.isDestroyed()) return;
+              if (!bar.isFocused() && !waylandOnly)
+                previous = driver.active?.();
+              if (!bar.isVisible()) bar.showInactive();
               ui("prepare");
               ui("listen");
               return;

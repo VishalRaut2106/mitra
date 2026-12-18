@@ -229,8 +229,8 @@ function calibrateDisplay({
   }
 
   function targetForPercent(normX, normY) {
-    const nx = clamp(normX, 0, 1000);
-    const ny = clamp(normY, 0, 1000);
+    const nx = clamp(Number.isFinite(normX) ? normX : 0, 0, 1000);
+    const ny = clamp(Number.isFinite(normY) ? normY : 0, 0, 1000);
     const logical = {
       x:
         logicalBounds.x +

@@ -185,3 +185,16 @@ test("alignWindowsPointer honors calibrated physical target and native cursor ve
     /off target/,
   );
 });
+
+test("targetForPercent clamps negative, oversized, and non-finite inputs safely", () => {
+  const screen = fakeScreen({
+    bounds: { x: 0, y: 0, width: 1280, height: 720 },
+    scaleFactor: 1.5,
+    physicalRect: { x: 0, y: 0, width: 1920, height: 1080 },
+  });
+  const profile = calibrateDisplay({ screen, platform: "win32" });
+  const bad = profile.targetForPercent(Number.NaN, -50);
+  assert.deepEqual(bad.movePoint, { x: 0, y: 0 });
+  const over = profile.targetForPercent(2500, 1500);
+  assert.deepEqual(over.movePoint, { x: 1919, y: 1079 });
+});

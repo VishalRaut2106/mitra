@@ -186,7 +186,7 @@ function start(adapter) {
             w.isDestroyed() ||
             adapter.state().active ||
             (!cloud && listener !== child) ||
-            (cloud && !adapter.state().direct)
+            (cloud && !adapter.state().configured)
           )
             return;
           await adapter.dispatch(cloud ? "voice" : "send", cloud ? "" : cmd);
@@ -563,8 +563,10 @@ function start(adapter) {
         return;
       }
       const cloud = data === "live";
-      if (cloud && !adapter.state().direct)
-        return "Connect a direct voice provider first.";
+      if (cloud && !adapter.state().configured)
+        return "Connect an AI model in Connect first.";
+      if (cloud && adapter.state().voiceEnabled === false)
+        return "Turn on Voice in Settings first.";
       if (speaker) {
         speaker.kill();
         speaker = null;
@@ -585,10 +587,12 @@ function start(adapter) {
         speaker.kill();
         speaker = null;
       }
-      if (op === "dictate" || !adapter.state().direct) {
+      if (op === "dictate" || !adapter.state().configured) {
         dictate();
         return;
       }
+      if (adapter.state().voiceEnabled === false)
+        return "Turn on Voice in Settings first.";
     }
     if (op === "demo") {
       demo();
@@ -631,11 +635,30 @@ function start(adapter) {
           : "Command submitted",
     );
     if (!w.isDestroyed() && w.isFocused()) {
+      let selfHwnd = null;
+      const winDriver = windows ? require("./native") : null;
+      try {
+        selfHwnd = windows ? w.getNativeWindowHandle().readBigUInt64LE() : null;
+      } catch {
+        selfHwnd = null;
+      }
       w.minimize();
-      for (let i = 0; i < 8 && w.isFocused(); i++)
+      for (let i = 0; i < 10 && !w.isDestroyed(); i++) {
+        const activeSame =
+          selfHwnd && winDriver?.active
+            ? winDriver.active() === selfHwnd
+            : false;
+        if (!w.isFocused() && !activeSame) break;
+        await new Promise((r) => setTimeout(r, 45));
+      }
+    }
+    if (windows && (op === "send" || op === "voice")) {
+      const winDriver = require("./native");
+      for (let i = 0; i < 8 && winDriver?.typing?.(); i++)
         await new Promise((r) => setTimeout(r, 45));
     }
-    if (op !== "voice") await new Promise((r) => setTimeout(r, 180));
+    if (op === "send" || op === "voice")
+      await new Promise((r) => setTimeout(r, 180));
     if (id === generation && !w.isDestroyed()) await adapter.dispatch(op, text);
   });
   w.once("closed", () => {

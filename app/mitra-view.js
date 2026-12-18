@@ -48,7 +48,7 @@ function toast(msg) {
 function mode() {
   const live = $("mode").value === "live";
   $("modeInfo").textContent = live
-    ? "Say “Hey Mitra” alone. After Listening appears, give instructions. Your provider can receive audio and primary screen images. Charges may apply."
+    ? "Say “Hey Mitra” alone. After Listening appears, give instructions using your connected AI (direct live voice, or local Whisper speech-to-text for local/vision models)."
     : "Only the listed commands run. No cloud audio. After 30 seconds of silence, say Hey Mitra again.";
 }
 function paint(d) {
@@ -161,7 +161,9 @@ function paint(d) {
   $("wave").classList.toggle("active", !!(listening || d.active || lab));
   $("mic").title = d.direct
     ? "Start AI voice and share screen"
-    : "Dictate one English command";
+    : d.configured
+      ? "Listen with local speech recognition (Whisper + AI)"
+      : "Dictate one English command";
   for (const b of all("[data-start]"))
     b.textContent = wake ? "Turn off Hey Mitra" : "Enable “Hey Mitra”";
   $("mode").disabled = wake;
@@ -177,7 +179,12 @@ function paint(d) {
     $("feed").prepend(row);
     if ($("feed").children.length > 60) $("feed").lastChild.remove();
     $("latest").textContent = d.text + "  ›";
-    if (d.kind === "error" || d.text.startsWith("Try open")) toast(d.text);
+    if (
+      d.kind === "error" ||
+      d.kind === "notice" ||
+      d.text.startsWith("Try open")
+    )
+      toast(d.text);
   }
 }
 async function action(op, data) {
@@ -323,14 +330,16 @@ $("taskForm").onsubmit = (e) => {
 for (const b of all("[data-start]"))
   b.onclick = () => {
     if (current.wake !== "off") return action("stop");
-    if ($("mode").value === "live" && !current.direct) {
-      toast("Select a direct voice model first.");
+    if ($("mode").value === "live" && !current.configured) {
+      toast("Connect an AI model in Connect first.");
       tab("models");
       return;
     }
     $("consent").textContent =
       $("mode").value === "live"
-        ? "Windows listens locally. Saying Hey Mitra starts sharing microphone audio and the primary display with your AI provider. Usage may cost money."
+        ? current.direct
+          ? "Windows listens locally. Saying Hey Mitra starts sharing microphone audio and the primary display with your AI provider. Usage may cost money."
+          : "Windows listens locally. Saying Hey Mitra starts local Whisper voice recognition and sends your command + screen to your connected AI model."
         : "Your mic stays on locally until Stop. After “Hey Mitra”, recognized app and navigation commands run automatically. Nearby voices can trigger actions. Say “go to sleep” for standby.";
     dialog.showModal();
   };
