@@ -476,12 +476,28 @@ const updates = new Updates({
   },
   progress: (text, percent) => {
     updateProgress = text;
+    updatePercent = percent;
     if (percent !== undefined)
       ui("update", { title: text, text: tr("You can keep working."), percent });
     refreshSettings();
+    if (hub && availableUpdate) {
+      hub.notify("sync");
+    }
+  },
+  onUpdate: (info) => {
+    availableUpdate = info
+      ? { version: info.version, automatic: !!info.automatic }
+      : null;
+    if (hub) hub.notify(info ? "update" : "sync");
+  },
+  onOpen: () => {
+    hub?.show();
+    updates.install();
   },
 });
 let updateProgress = "";
+let updatePercent;
+let availableUpdate = null;
 // Name GitHub before the first daily check. The bar shows this only when it
 // has nothing else to say, so it comes back until someone answers.
 function tellAboutUpdates() {
@@ -498,7 +514,6 @@ function tellAboutUpdates() {
   });
 }
 async function checkForUpdates() {
-  if (hub) return end("note", "Mitra is a local development build.");
   await updates.check();
 }
 function write(next) {
@@ -513,7 +528,7 @@ function change(name, value) {
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
   write(next);
-  if (name === "automaticUpdates" && !hub) updates.schedule(value);
+  if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
   // These shape a session, so the next request starts a new one.
   if (
@@ -2280,7 +2295,9 @@ else
         ...config,
         onboarded: true,
         reviewMode: config.reviewMode || "all",
-        automaticUpdates: false,
+        ...(app.isPackaged && config.automaticUpdates === undefined
+          ? { automaticUpdates: true }
+          : {}),
       };
     session.defaultSession.setDisplayMediaRequestHandler(
       async (req, callback) => {
@@ -2418,6 +2435,20 @@ else
             voice: !!voice,
             review: reviewMode(),
             shortcut: shortcut ? labels(shortcut).join(" + ") : "",
+            version: app.getVersion(),
+            update: availableUpdate
+              ? {
+                  ...availableUpdate,
+                  progress: updateProgress || "",
+                  percent: updatePercent,
+                }
+              : updateProgress
+                ? {
+                    version: "",
+                    progress: updateProgress,
+                    percent: updatePercent,
+                  }
+                : null,
           }),
           panel: async (page) => {
             if (["key", "server"].includes(page)) {
@@ -2429,6 +2460,8 @@ else
             ui("open", page === "ai" && !configured() ? "switch" : page);
           },
           dispatch: async (op, text) => {
+            if (op === "update") return updates.install();
+            if (op === "check-updates") return updates.check();
             await show();
             ui("prepare");
             if (op === "voice") ui("listen");
@@ -2438,6 +2471,7 @@ else
             }
           },
         });
+        updates.schedule(config.automaticUpdates === true);
         return;
       }
       if (!waylandOnly && !config.onboarded)

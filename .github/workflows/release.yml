@@ -1,10 +1,12 @@
 # Builds Mitra for Windows and macOS and attaches the files to a GitHub release.
 # Automatically reads the version from package.json and verifies package-lock.json matches.
-# Run by pushing a matching v* tag or clicking "Run workflow" in the Actions tab.
+# Triggers automatically when package.json / package-lock.json is pushed on main, on v* tags, or via Run workflow.
 name: Release
 
 on:
   push:
+    branches: ["main"]
+    paths: ["package.json", "package-lock.json"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -17,16 +19,20 @@ jobs:
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       version: ${{ steps.meta.outputs.version }}
+      should_release: ${{ steps.meta.outputs.should_release }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Read version from package.json and package-lock.json
+      - name: Read version and check if release is needed
         id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           node -e '
             const fs = require("node:fs");
+            const { execFileSync } = require("node:child_process");
             const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
             const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
             const lockPkg = lock.packages?.[""]?.version;
@@ -37,9 +43,16 @@ jobs:
             if (process.env.GITHUB_REF_TYPE === "tag" && process.env.GITHUB_REF_NAME !== tag) {
               throw Error(`Git tag ${process.env.GITHUB_REF_NAME} does not match package version ${tag}`);
             }
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${pkg.version}\ntag=${tag}\n`);
+            let exists = false;
+            try {
+              execFileSync("gh", ["release", "view", tag, "--repo", process.env.GITHUB_REPOSITORY], { stdio: "ignore" });
+              exists = true;
+            } catch {}
+            const shouldRelease = process.env.GITHUB_EVENT_NAME !== "push" || process.env.GITHUB_REF_TYPE === "tag" || !exists;
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${pkg.version}\ntag=${tag}\nshould_release=${shouldRelease}\n`);
           '
       - name: Create the release if it does not exist
+        if: steps.meta.outputs.should_release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
@@ -50,6 +63,7 @@ jobs:
 
   windows:
     needs: release
+    if: needs.release.outputs.should_release == 'true'
     runs-on: windows-latest
     env:
       TAG: ${{ needs.release.outputs.tag }}
@@ -81,6 +95,7 @@ jobs:
 
   mac:
     needs: release
+    if: needs.release.outputs.should_release == 'true'
     runs-on: macos-15-intel
     env:
       TAG: ${{ needs.release.outputs.tag }}

@@ -87,6 +87,20 @@ function paint(d) {
   for (const el of all("[data-windows]")) el.hidden = d.windows === false;
   $("demo").hidden = !d.lab;
   if (typeof d.sound === "boolean") $("sound").checked = d.sound;
+  const upd = d.update;
+  if ($("updateBtn")) {
+    $("updateBtn").hidden = !upd;
+    if (upd) {
+      const busyUpd = !!upd.progress;
+      $("updateBtn").disabled = busyUpd;
+      $("updateBtn").textContent = busyUpd
+        ? upd.progress +
+          (typeof upd.percent === "number" ? " · " + upd.percent + "%" : "")
+        : "Update Mitra" + (upd.version ? " · v" + upd.version : "");
+      if (d.kind === "update" && upd.version)
+        toast("Mitra v" + upd.version + " is available — click Update Mitra");
+    }
+  }
   // With a live voice model, Hey Mitra should start the AI by default.
   if (
     !modeChosen &&

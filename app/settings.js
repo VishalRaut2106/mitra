@@ -555,8 +555,19 @@ const pages = {
   },
   updates() {
     return [
-      row("Mitra " + prefs.version, "Beta", ""),
-      tip("Updates are manual in this beta."),
+      row("Mitra", tr("Current version"), "v" + prefs.version),
+      opens(
+        tr("Check for updates"),
+        prefs.updateProgress ||
+          tr("Download and install new releases from GitHub"),
+        () => sky.invoke("checkUpdates"),
+      ),
+      toggles(
+        tr("Automatic updates"),
+        tr("Check daily for new releases and notify in the app"),
+        prefs.automaticUpdates,
+        attempt((on) => set("automaticUpdates", on)),
+      ),
     ];
   },
 };

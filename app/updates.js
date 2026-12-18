@@ -100,6 +100,8 @@ class Updates {
     platform = process.platform,
     arch = process.arch,
     progress = () => {},
+    onUpdate = () => {},
+    onOpen,
     engine = () => require("electron-updater").autoUpdater,
   }) {
     Object.assign(this, {
@@ -115,6 +117,8 @@ class Updates {
       arch,
       engine,
       progress,
+      onUpdate,
+      onOpen,
     });
     this.current = app.getVersion();
   }
@@ -164,6 +168,8 @@ class Updates {
     if (manual) this.progress(this.tr("Checking for updates…"));
     try {
       const update = this.ready || (await this.latest());
+      this.available = update || null;
+      this.onUpdate(this.available);
       if (!update) {
         if (manual)
           await this.confirm(
@@ -187,9 +193,11 @@ class Updates {
           return;
         const notice = new this.Notification({
           title: available,
-          body: this.tr("Review the update or install it later from the tray."),
+          body: this.tr("Click to update Mitra now."),
         });
-        notice.on("click", () => this.check());
+        notice.on("click", () =>
+          this.onOpen ? this.onOpen(update) : this.install(),
+        );
         notice.show();
         this.notified = update.version;
         return;
@@ -246,6 +254,53 @@ class Updates {
     } finally {
       this.checking = false;
       if (manual) this.progress("");
+    }
+  }
+  async install() {
+    if (this.checking) return;
+    this.checking = true;
+    try {
+      const update = this.available || (await this.latest());
+      this.available = update || null;
+      this.onUpdate(this.available);
+      if (!update) {
+        await this.confirm(
+          this.tr("Mitra is up to date"),
+          this.tr(
+            "You’re running {version}. No newer compatible download is available.",
+            { version: this.current },
+          ),
+        );
+        return;
+      }
+      const canInstall =
+        this.app.isPackaged &&
+        update.automatic &&
+        (this.platform !== "linux" || !!process.env.APPIMAGE);
+      if (!canInstall)
+        return await this.shell.openExternal(
+          github + "/tag/v" + update.version,
+        );
+      if (!this.ready || this.ready.version !== update.version) {
+        await this.download(update);
+        this.ready = update;
+      }
+      if (this.busy()) {
+        await this.confirm(
+          this.tr("Update downloaded"),
+          this.tr(
+            "Stop what Mitra is doing, then check for updates again to restart.",
+          ),
+        );
+        return;
+      }
+      this.beforeRestart();
+      this.updater.quitAndInstall();
+    } catch {
+      await this.failure();
+    } finally {
+      this.checking = false;
+      this.progress("");
     }
   }
   async failure() {

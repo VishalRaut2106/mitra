@@ -9,10 +9,8 @@ const korean = {
   "Mitra is up to date": "Mitra가 최신 버전입니다",
   "You’re running {version}. No newer compatible download is available.":
     "현재 버전은 {version}입니다. 호환되는 새 버전이 없습니다.",
-  "Mitra {version} is available":
-    "Mitra {version}을(를) 사용할 수 있습니다",
-  "Review the update or install it later from the tray.":
-    "업데이트를 확인하거나 나중에 트레이에서 설치하세요.",
+  "Mitra {version} is available": "Mitra {version}을(를) 사용할 수 있습니다",
+  "Click to update Mitra now.": "클릭하여 지금 Mitra를 업데이트하세요.",
   "Current version {version}. Download the update now? You’ll choose when to restart.":
     "현재 버전은 {version}입니다. 지금 업데이트를 다운로드할까요? 다시 시작할 시점은 직접 정할 수 있습니다.",
   "Current version {version}. Open the release page to update this installation manually.":
@@ -376,6 +374,12 @@ const korean = {
   "Stop listening": "듣기 중지",
   "Settings…": "설정…",
   "Check for updates": "업데이트 확인",
+  "Current version": "현재 버전",
+  "Download and install new releases from GitHub":
+    "GitHub에서 새 릴리스를 다운로드하고 설치합니다",
+  "Automatic updates": "자동 업데이트",
+  "Check daily for new releases and notify in the app":
+    "매일 새 릴리스를 확인하고 앱에서 알립니다",
   "this Mac": "이 Mac",
   "this PC": "이 PC",
   "this computer": "이 컴퓨터",
@@ -474,8 +478,7 @@ const korean = {
   "Tested just now. Everything works.": "방금 테스트했습니다. 모두 정상입니다.",
   "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Mitra.":
     "이 데스크톱에서는 앱이 단축키를 설정할 수 없습니다. 키보드 설정에서 Mitra를 여는 단축키를 추가하세요.",
-  "Opens and hides Mitra from any app.":
-    "어떤 앱에서든 Mitra를 열고 숨깁니다.",
+  "Opens and hides Mitra from any app.": "어떤 앱에서든 Mitra를 열고 숨깁니다.",
   "What you can say": "말할 수 있는 명령",
   "Quick commands that skip your AI": "AI를 거치지 않는 빠른 명령",
   Instructions: "지침",
@@ -1087,6 +1090,11 @@ const simplifiedChinese = {
   "Stop listening": "停止聆听",
   "Settings…": "设置…",
   "Check for updates": "检查更新",
+  "Current version": "当前版本",
+  "Download and install new releases from GitHub": "从 GitHub 下载并安装新版本",
+  "Automatic updates": "自动更新",
+  "Check daily for new releases and notify in the app":
+    "每天检查新版本并在应用内通知",
   "this Mac": "这台 Mac",
   "this PC": "这台电脑",
   "this computer": "这台电脑",
@@ -1269,8 +1277,7 @@ const simplifiedChinese = {
   "Right-click “{name}”?": "右键点按“{name}”？",
   "Mitra will press {keys} in {app}.": "Mitra 将在 {app} 中按下 {keys}。",
   "Mitra will press {keys}.": "Mitra 将按下 {keys}。",
-  "Mitra will click “{name}” in {app}.":
-    "Mitra 将在 {app} 中点按“{name}”。",
+  "Mitra will click “{name}” in {app}.": "Mitra 将在 {app} 中点按“{name}”。",
   "Mitra will click “{name}”.": "Mitra 将点按“{name}”。",
   "Mitra can’t read what this button does. Check the picture first.":
     "Mitra 无法识别这个按钮的作用。请先查看图片。",
@@ -1318,8 +1325,7 @@ const simplifiedChinese = {
   "Paused · The target changed. Ask again.":
     "已暂停 · 目标已改变，请重新发出指令。",
 
-  "Focus a window before opening Mitra.":
-    "打开 Mitra 前，请先选中目标窗口。",
+  "Focus a window before opening Mitra.": "打开 Mitra 前，请先选中目标窗口。",
 
   "Use one active display on niri or Sway.":
     "在 niri 或 Sway 中，请只启用一台显示器。",
@@ -1453,8 +1459,7 @@ const simplifiedChinese = {
   "You’re running {version}. No newer compatible download is available.":
     "当前版本为 {version}，没有可用的兼容更新。",
   "Mitra {version} is available": "Mitra {version} 已发布",
-  "Review the update or install it later from the tray.":
-    "查看此次更新，或稍后从系统托盘安装。",
+  "Click to update Mitra now.": "点击立即更新 Mitra。",
   "Current version {version}. Download the update now? You’ll choose when to restart.":
     "当前版本为 {version}。现在下载更新吗？你可以自行选择重启时间。",
   "Current version {version}. Open the release page to update this installation manually.":
@@ -1844,6 +1849,11 @@ const traditionalChinese = {
   "Stop listening": "停止聆聽",
   "Settings…": "設定…",
   "Check for updates": "檢查更新",
+  "Current version": "目前版本",
+  "Download and install new releases from GitHub": "從 GitHub 下載並安裝新版本",
+  "Automatic updates": "自動更新",
+  "Check daily for new releases and notify in the app":
+    "每天檢查新版本並在應用程式內通知",
   "this Mac": "這台 Mac",
   "this PC": "這台電腦",
   "this computer": "這台電腦",
@@ -1937,8 +1947,7 @@ const traditionalChinese = {
   "Tested just now. Everything works.": "剛剛測試過。一切正常。",
   "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Mitra.":
     "你的桌面不允許應用程式設定快速鍵。請在鍵盤設定中加入開啟 Mitra 的快速鍵。",
-  "Opens and hides Mitra from any app.":
-    "在任何應用程式中開啟或隱藏 Mitra。",
+  "Opens and hides Mitra from any app.": "在任何應用程式中開啟或隱藏 Mitra。",
   "What you can say": "你可以說什麼",
   "Quick commands that skip your AI": "不需 AI 的快速指令",
   Instructions: "指示",
@@ -2076,8 +2085,7 @@ const traditionalChinese = {
   "Paused · The target changed. Ask again.":
     "已暫停 · 目標已變更，請重新發出指令。",
 
-  "Focus a window before opening Mitra.":
-    "開啟 Mitra 前，請先選取目標視窗。",
+  "Focus a window before opening Mitra.": "開啟 Mitra 前，請先選取目標視窗。",
 
   "Use one active display on niri or Sway.":
     "在 niri 或 Sway 中，請只啟用一台顯示器。",
@@ -2211,8 +2219,7 @@ const traditionalChinese = {
   "You’re running {version}. No newer compatible download is available.":
     "目前版本為 {version}，沒有可用的相容更新。",
   "Mitra {version} is available": "Mitra {version} 已推出",
-  "Review the update or install it later from the tray.":
-    "查看這次更新，或稍後從系統匣安裝。",
+  "Click to update Mitra now.": "點擊立即更新 Mitra。",
   "Current version {version}. Download the update now? You’ll choose when to restart.":
     "目前版本為 {version}。要立即下載更新嗎？你可以自行選擇重新啟動的時間。",
   "Current version {version}. Open the release page to update this installation manually.":

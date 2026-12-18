@@ -331,3 +331,20 @@ test("an updater error while the restart prompt is open invalidates its confirma
   assert.ok(!events.includes("stop"));
   assert.ok(!events.includes("install"));
 });
+
+test("background check notifies UI and install() updates straight from the app", async () => {
+  const noticed = [];
+  const { client, events } = fixture([], {
+    onUpdate: (info) => noticed.push(info?.version || null),
+  });
+  client.schedule(true);
+  try {
+    await client.check(false);
+    assert.deepEqual(noticed, ["0.10.1"]);
+    await client.install();
+    assert.ok(events.includes("stop"));
+    assert.ok(events.includes("install"));
+  } finally {
+    client.schedule(false);
+  }
+});
