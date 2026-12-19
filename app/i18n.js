@@ -775,6 +775,16 @@ const korean = {
   "Pull Model & Connect": "모델 다운로드 및 연결",
   "Click Try again (Mitra will start Ollama), or run: ollama serve -> ollama pull <your-vision-model>.":
     "다시 시도를 클릭하거나(Mitra가 Ollama를 시작합니다) 다음을 실행하세요: ollama serve -> ollama pull <your-vision-model>.",
+  "Switch to fallback · {service}": "보조 AI로 전환 · {service}",
+  "Fallback AI": "보조 AI",
+  "Environment key": "환경 변수 키",
+  "Saved key": "저장된 키",
+  "Do not switch automatically": "자동으로 전환하지 않음",
+  "Add another API key": "다른 API 키 추가",
+  "Save a key for another service to use it as fallback":
+    "보조 AI로 사용할 다른 서비스의 키 저장",
+  "If your primary AI hits a rate limit, quota limit, or network drop, Mitra takes a fresh screenshot with your completed steps and switches automatically.":
+    "기본 AI가 요청 제한, 할당량 초과 또는 네트워크 끊김을 겪으면 Mitra가 완료된 단계와 함께 새 스크린샷을 찍어 자동으로 전환합니다.",
 };
 
 const simplifiedChinese = {
@@ -1558,6 +1568,16 @@ const simplifiedChinese = {
   "Pull Model & Connect": "拉取模型并连接",
   "Click Try again (Mitra will start Ollama), or run: ollama serve -> ollama pull <your-vision-model>.":
     "点击“重试”（Mitra 会启动 Ollama），或运行：ollama serve -> ollama pull <your-vision-model>。",
+  "Switch to fallback · {service}": "切换到备用 · {service}",
+  "Fallback AI": "备用 AI",
+  "Environment key": "环境变量密钥",
+  "Saved key": "已保存的密钥",
+  "Do not switch automatically": "不自动切换",
+  "Add another API key": "添加另一个 API 密钥",
+  "Save a key for another service to use it as fallback":
+    "保存其他服务的密钥以用作备用",
+  "If your primary AI hits a rate limit, quota limit, or network drop, Mitra takes a fresh screenshot with your completed steps and switches automatically.":
+    "当主 AI 遇到速率限制、配额耗尽或网络中断时，Mitra 会截取新屏幕截图并附带已完成的步骤自动切换。",
 };
 
 const traditionalChinese = {
@@ -2342,6 +2362,16 @@ const traditionalChinese = {
   "Pull Model & Connect": "下載模型並連線",
   "Click Try again (Mitra will start Ollama), or run: ollama serve -> ollama pull <your-vision-model>.":
     "按一下「重試」（Mitra 會啟動 Ollama），或執行：ollama serve -> ollama pull <your-vision-model>。",
+  "Switch to fallback · {service}": "切換至備援 · {service}",
+  "Fallback AI": "備援 AI",
+  "Environment key": "環境變數金鑰",
+  "Saved key": "已儲存的金鑰",
+  "Do not switch automatically": "不要自動切換",
+  "Add another API key": "新增其他 API 金鑰",
+  "Save a key for another service to use it as fallback":
+    "儲存其他服務的金鑰以作為備援使用",
+  "If your primary AI hits a rate limit, quota limit, or network drop, Mitra takes a fresh screenshot with your completed steps and switches automatically.":
+    "當主要 AI 遇到速率限制、配額用盡或網路中斷時，Mitra 會擷取新螢幕截圖並附帶已完成的步驟自動切換。",
 };
 
 const translations = {

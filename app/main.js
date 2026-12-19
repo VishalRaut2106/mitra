@@ -77,10 +77,18 @@ const {
   credentials,
   readKey,
   saveConfig,
+  validModel,
   codexModels,
   liveModels,
   slots,
 } = require("./providers");
+const {
+  isFallbackError,
+  fallbackCandidates,
+  resolveFallback,
+  describeStep,
+  buildFallbackPrompt,
+} = require("./fallback");
 const { setOption } = require("./options");
 const { checkKey, inspectServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
@@ -294,7 +302,10 @@ const trace = (text, values) => {
 };
 // The request as it was typed or heard, so nobody has to repeat it.
 let request = "",
-  acted = false;
+  acted = false,
+  succeededSteps = [],
+  fallbackUsed = false,
+  taskActive = false;
 function problem(message) {
   const original = originals.get(message) || message;
   log("problem", original, message !== original ? { translated: message } : undefined);
@@ -574,6 +585,13 @@ function change(name, value) {
   if (name === "voice" && !value) next.autoListen = false;
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
+  if (name === "fallbackProvider") {
+    if (!value || value !== config.fallbackProvider) next.fallbackModel = "";
+  }
+  if (name === "fallbackModel" && value) {
+    if (!config.fallbackProvider || !validModel(config.fallbackProvider, value))
+      throw Error("Choose a valid fallback model.");
+  }
   write(next);
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
@@ -619,6 +637,11 @@ function settings() {
     configured: configured(),
     model: activeModel(connection),
     models: modelSettings(config, providerEnv),
+    fallbackProvider: config.fallbackProvider || "",
+    fallbackModel: config.fallbackProvider
+      ? config.fallbackModel || activeModel(config.fallbackProvider)
+      : "",
+    fallbackOptions: fallbackCandidates(config, providerEnv),
     locale,
     credentials: credentials(config, providerEnv),
     customBaseUrl: config.customBaseUrl || "",
@@ -1201,7 +1224,8 @@ function stop(message = "", caller = "") {
   // Release the OCR pool with the session; a new one is built on demand.
   closeLabelWorker();
   const listened = voice;
-  voice = busy = false;
+  voice = busy = taskActive = fallbackUsed = false;
+  succeededSteps = [];
   // The dashboard plays the closing chime and listens for Hey Mitra again.
   if (listened) hub?.notify("ended", "Voice session ended");
   visibility?.restore();
@@ -1225,7 +1249,12 @@ function finish(message, kind = "done") {
   visibility?.restore();
   presence?.setToolTip(voice ? listeningTip() : "Mitra");
   disarm();
-  busy = false;
+  busy = taskActive = fallbackUsed = false;
+  succeededSteps = [];
+  if (live?.__isFallback) {
+    live.close();
+    live = null;
+  }
   end(kind, message);
   if (kind === "reply" || kind === "done") hub?.speakReply(message);
   ui("busy", false);
@@ -1591,6 +1620,10 @@ async function execute(steps, localOnly, resolveStep) {
     }
     return current;
   };
+  const recordStep = (s) => {
+    const entry = describeStep(s);
+    if (entry) succeededSteps.push(entry);
+  };
   // After one out-of-date look, the retried step is shown to the person.
   let askNext = false;
   for (let index = 0; index < steps.length; index++) {
@@ -1686,6 +1719,7 @@ async function execute(steps, localOnly, resolveStep) {
         await delay(55);
         await verify();
         if (guard.unverified) break;
+        recordStep(s);
         continue;
       }
       if (["label", "box", "line"].includes(a)) {
@@ -1705,6 +1739,7 @@ async function execute(steps, localOnly, resolveStep) {
         );
         await clipboard.write([new ClipboardItem({ "image/png": image })]);
         result = localOnly ? tr("Screenshot copied") : "Screenshot copied";
+        recordStep(s);
         continue;
       }
       if (a === "record") {
@@ -1719,6 +1754,7 @@ async function execute(steps, localOnly, resolveStep) {
         result = localOnly
           ? tr(mac ? "Saved to Movies" : "Saved to Videos")
           : "Saved " + path.basename(file);
+        recordStep(s);
         continue;
       }
       if (a === "open") {
@@ -1726,10 +1762,12 @@ async function execute(steps, localOnly, resolveStep) {
         if (!localOnly) await delay(220);
         await verify();
         if (guard.unverified) break;
+        recordStep(s);
         continue;
       }
       if (a === "wait") {
         await delay(400);
+        recordStep(s);
         continue;
       }
       if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
@@ -1952,6 +1990,7 @@ async function execute(steps, localOnly, resolveStep) {
         guard.retry = null;
       }
       if (guard.unverified) break;
+      recordStep(s);
     } catch (error) {
       const next = await recoverChange(error, step, {
         localOnly,
@@ -2096,20 +2135,76 @@ function compactLocalFrame(frame) {
     return frame;
   }
 }
-function connect() {
+function switchToFallback(failedClient, fb, reason) {
+  if (live && live !== failedClient) return false;
+  const switchEpoch = epoch;
+  fallbackUsed = true;
+  taskActive = true;
+  busy = true;
+  clearTimeout(idleTimer);
+  try {
+    failedClient?.close?.();
+  } catch {}
+  if (live === failedClient) live = null;
+  guard.reset();
+  lastViewThumb = { url: "", data: null };
+  const label = tr("Switch to fallback · {service}", { service: fb.label });
+  log("fallback", "switching to fallback provider", {
+    to: fb.provider,
+    model: fb.model,
+    stepsCompleted: succeededSteps.length,
+    reason,
+  });
+  ui("busy", true);
+  watchEscape();
+  status(label);
+  hub?.notify("step", label);
+  const client = connect(fb);
+  client.__isFallback = true;
+  const handoff = buildFallbackPrompt(request, succeededSteps);
+  const pending = client.ask(handoff);
+  const requestEpoch = epoch;
+  pending.catch((e) => {
+    if (requestEpoch === epoch && live === client) client.fail(e.message);
+  });
+  return switchEpoch === epoch || live === client;
+}
+function handleProviderFailure(
+  client,
+  message,
+  failedProvider,
+  failedModel,
+  wasFallback,
+) {
+  if (live && live !== client) return;
+  const original = originals.get(message) || message;
+  if (!wasFallback && !fallbackUsed && taskActive && isFallbackError(original)) {
+    const fb = resolveFallback(
+      config,
+      safeStorage,
+      providerEnv,
+      failedProvider,
+      failedModel,
+    );
+    if (fb && switchToFallback(client, fb, original)) return;
+  }
+  stop(message);
+}
+function connect(override = null) {
   if (waylandOnly) throw Error(tr(localOnlyMessage));
-  if (!configured())
+  if (!override && !configured())
     throw Error(
       tr(
         "Choose a connection in Settings and save before sharing your screen.",
       ),
     );
   clearTimeout(idleTimer);
-  if (live) return live;
-  const mode = provider();
-  const effectiveMode = effectiveProvider();
-  const key = apiKey();
-  if (slots[mode] && mode !== "custom" && !key)
+  if (!override && live) return live;
+  const mode = override?.provider || provider();
+  const effectiveMode = override?.effectiveProvider || effectiveProvider();
+  const key = override ? override.key : apiKey();
+  const customBaseUrl = override?.baseUrl ?? config.customBaseUrl;
+  if (!override && slots[mode] && mode !== "custom" && !key)
     throw Error("Check your " + serviceName(mode) + " API key.");
   const Client = {
     chatgpt: Subscription,
@@ -2122,13 +2217,18 @@ function connect() {
     ollama: LocalVision,
     studio: LocalVision,
     minicpm: MiniCPM,
-    openrouter: config.routerAudio ? OpenRouter : OpenRouterText,
+    openrouter:
+      !override && config.routerAudio ? OpenRouter : OpenRouterText,
     trustedrouter: TrustedRouter,
     vercel: Vercel,
     deepseek: DeepSeek,
     custom: CustomGateway,
   }[effectiveMode];
-  const ollamaModel = effectiveMode === "ollama" ? activeModel("ollama") : "";
+  const chosenModel =
+    override?.model ||
+    (effectiveMode === "ollama"
+      ? activeModel("ollama")
+      : modelSettings(config, providerEnv)[mode]);
   let settled;
   function prepare() {
     if (!reviewing() && visibility.park()) {
@@ -2136,20 +2236,18 @@ function connect() {
       settled = delay(55);
     }
   }
-  return (live = new Client(key, {
+  let client;
+  client = live = new Client(key, {
     prepare,
     tr: trace,
     provider: effectiveMode,
-    model:
-      effectiveMode === "ollama"
-        ? ollamaModel
-        : modelSettings(config, providerEnv)[mode],
-    ...(effectiveMode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
+    model: chosenModel,
+    ...(effectiveMode === "custom" ? { baseUrl: customBaseUrl } : {}),
     ...(effectiveMode === "here" ? { server: () => onDevice.start() } : {}),
     ...(effectiveMode === "ollama"
       ? {
           server: async () => {
-            const res = await startOllama({ model: ollamaModel });
+            const res = await startOllama({ model: chosenModel });
             if (!res.running)
               throw Error(res.error || "Start Ollama to use local models.");
             return res;
@@ -2160,11 +2258,13 @@ function connect() {
     sameView: sameDesktopView,
     speed: config.speed,
     selected: (model) => {
-      chosen = model;
-      refreshSettings();
+      if (!override) {
+        chosen = model;
+        refreshSettings();
+      }
     },
-    audioEnabled: !!config.routerAudio,
-    localVoice: mode === "chatgpt" && !!config.localVoice,
+    audioEnabled: !override && !!config.routerAudio,
+    localVoice: !override && mode === "chatgpt" && !!config.localVoice,
     language: languageCode(config.language),
     preferences: [
       languageInstructions(config.language),
@@ -2178,19 +2278,31 @@ function connect() {
     workflow: (text) => {
       request = text;
       acted = false;
+      taskActive = true;
+      succeededSteps = [];
+      fallbackUsed = false;
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
     },
     observe: (frame, share = true) =>
       guard.observe(frame, share && config.shareControls === true),
     point: (text) => guard.point(text, config.language),
-    partial: (text) => ui("partial", latin(text)),
+    partial: (text) => {
+      if (text && !override && !fallbackUsed) {
+        request = text;
+        taskActive = true;
+        succeededSteps = [];
+      }
+      ui("partial", latin(text));
+    },
     numbers: (text) => {
       const command = numberCommand(text, numbers.active, config.language);
       if (command !== undefined) return navigate(command);
       numbers.clear();
     },
-    act: (steps, localOnly) =>
-      act(steps, !!localOnly && !steps.some((s) => needsReview(s))),
+    act: (steps, localOnly) => {
+      taskActive = true;
+      return act(steps, !!localOnly && !steps.some((s) => needsReview(s)));
+    },
     // After doing something, a few words are enough. An answer stays open.
     done: (message) =>
       message.startsWith("Paused · ")
@@ -2203,9 +2315,12 @@ function connect() {
           ),
     missed: () => finish(tr("Didn’t catch that. Try again?"), "missed"),
     preview: () => visibility?.restore(),
-    error: stop,
+    error: (message) =>
+      handleProviderFailure(client, message, mode, chosenModel, !!override),
     status: (text) => {
       busy = true;
+      if (["Looking…", "Thinking…", "Thinking locally…", "Checking…"].includes(text))
+        taskActive = true;
       ui("busy", true);
       watchEscape();
       progress(latin(text));
@@ -2224,7 +2339,8 @@ function connect() {
         : "";
     },
     arm,
-  }));
+  });
+  return client;
 }
 ipcMain.handle("settings", settings);
 const links = {
@@ -2318,6 +2434,9 @@ async function startListening(requested, automatic) {
     });
   if (requested !== epoch) return;
   request = "";
+  taskActive = false;
+  fallbackUsed = false;
+  succeededSteps = [];
   const client = connect();
   if (requested !== epoch) return;
   if (!client.speech?.recognize) numbers.clear();
@@ -2639,8 +2758,12 @@ ipcMain.on("next", (event, act) => {
 });
 async function run(input) {
   log("query", `run input=${JSON.stringify(input)} provider=${configured() ? provider() : "local"}`);
+  request = input;
   acted = false;
   changedStreak = 0;
+  succeededSteps = [];
+  fallbackUsed = false;
+  taskActive = true;
   const command = numberCommand(
     mitra.translateCommand(input),
     numbers.active,
@@ -3043,6 +3166,11 @@ else
               configured: configured(),
               provider: activeProv,
               model: configured() ? activeModel(activeProv) : "",
+              fallbackProvider: config.fallbackProvider || "",
+              fallbackModel: config.fallbackProvider
+                ? config.fallbackModel || activeModel(config.fallbackProvider)
+                : "",
+              fallbackOptions: fallbackCandidates(config, providerEnv),
               direct: configured() && hearsDirectly() && config.voice !== false,
               voiceEnabled: config.voice !== false,
               active: !!(busy || voice || reviewing()),
@@ -3090,6 +3218,23 @@ else
             }
             if (op === "update") return updates.install();
             if (op === "check-updates") return updates.check();
+            if (op === "set-fallback") {
+              const nextProvider =
+                text && typeof text === "object"
+                  ? String(text.provider || "")
+                  : String(text || "");
+              change("fallbackProvider", nextProvider);
+              if (
+                nextProvider &&
+                text &&
+                typeof text === "object" &&
+                typeof text.model === "string" &&
+                text.model.trim()
+              ) {
+                change("fallbackModel", text.model.trim());
+              }
+              return;
+            }
             if (op === "ollama-status") {
               return ollamaStatus({
                 model:

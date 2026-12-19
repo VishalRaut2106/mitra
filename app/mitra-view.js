@@ -89,6 +89,7 @@ function paint(d) {
     }[d.review] || "Settings");
   $("hands").hidden = d.review !== "never";
   if (d.ollama && $("ollamaStatus")) renderOllama(d.ollama);
+  renderFallback(d);
   // Hey Mitra and local dictation use Windows speech; the Freefall test needs
   // the developer's Python environment.
   for (const el of all("[data-windows]")) el.hidden = d.windows === false;
@@ -395,6 +396,47 @@ $("copy").onclick = async () => {
   }
 };
 let lastOllama = null;
+function renderFallback(d) {
+  const select = $("fallbackSelect");
+  const status = $("fallbackStatus");
+  if (!select || !status) return;
+  const opts = Array.isArray(d.fallbackOptions) ? d.fallbackOptions : [];
+  const activeId = d.fallbackProvider || "";
+  const activeOpt = opts.find((o) => o.provider === activeId);
+  select.replaceChildren(
+    new Option("Off (Do not switch)", ""),
+    ...opts.map((o) => {
+      const sourceText =
+        o.source === "key"
+          ? "saved key"
+          : o.source === "env"
+            ? "env key"
+            : o.source === "local"
+              ? "local"
+              : "saved";
+      return new Option(
+        `${o.label} · ${o.modelLabel || o.model} (${sourceText})`,
+        o.provider,
+      );
+    }),
+  );
+  if (activeId && !opts.some((o) => o.provider === activeId)) {
+    select.append(new Option(`${activeId} (missing key)`, activeId));
+  }
+  select.value = activeId;
+  status.className = "pill-tag" + (activeId ? " ok" : "");
+  status.textContent = activeId
+    ? activeOpt
+      ? `${activeOpt.label} · ${activeOpt.modelLabel || activeOpt.model}`
+      : activeId
+    : "Off";
+}
+if ($("fallbackSelect")) {
+  $("fallbackSelect").onchange = () => {
+    const provider = $("fallbackSelect").value;
+    action("set-fallback", { provider });
+  };
+}
 function selectedOllamaModel() {
   const picker = $("ollamaPicker");
   const select = $("ollamaModelSelect");

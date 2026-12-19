@@ -98,6 +98,11 @@ function aiLine() {
   const name = modelName(prefs.model);
   return tr(serviceName(prefs.provider)) + (name ? ", " + name : "");
 }
+function fallbackLine() {
+  if (!prefs.fallbackProvider) return tr("Off");
+  const name = modelName(prefs.fallbackModel);
+  return tr(serviceName(prefs.fallbackProvider)) + (name ? ", " + name : "");
+}
 function aiStatus() {
   const id = prefs.provider;
   if (id === "chatgpt") return tr("Signed in");
@@ -247,6 +252,7 @@ const pages = {
             return connect(next.connection, next.id);
           }),
         ),
+      section("fallback", tr("Fallback AI"), fallbackLine()),
     ];
   },
   models() {
@@ -358,6 +364,50 @@ const pages = {
         setup("server"),
       ),
       tip(tr("Your current AI stays connected until the new one works.")),
+    ];
+  },
+  fallback() {
+    const setup = (step) => () => sky.invoke("openSetup", step).catch(fail);
+    const items = (prefs.fallbackOptions || []).map((opt) => ({
+      value: opt.provider,
+      title: tr(opt.label),
+      detail:
+        (opt.modelLabel || opt.model) +
+        (opt.source === "env"
+          ? " · " + tr("Environment key")
+          : opt.source === "key"
+            ? " · " + tr("Saved key")
+            : opt.source === "local"
+              ? " · " + tr("On {computer}", { computer: here() })
+              : ""),
+    }));
+    return [
+      choices(
+        tr("Fallback AI"),
+        [
+          {
+            value: "",
+            title: tr("Off"),
+            detail: tr("Do not switch automatically"),
+          },
+          ...items,
+        ],
+        prefs.fallbackProvider || "",
+        attempt(async (value) => {
+          await set("fallbackProvider", value);
+          go("ai");
+        }),
+      ),
+      opens(
+        tr("Add another API key"),
+        tr("Save a key for another service to use it as fallback"),
+        setup("key"),
+      ),
+      tip(
+        tr(
+          "If your primary AI hits a rate limit, quota limit, or network drop, Mitra takes a fresh screenshot with your completed steps and switches automatically.",
+        ),
+      ),
     ];
   },
   voice() {
@@ -632,6 +682,7 @@ const titles = {
   ai: ["Your AI", "main"],
   models: ["More models", "ai"],
   switch: ["Switch AI", "ai"],
+  fallback: ["Fallback AI", "ai"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],
   ask: ["Ask before", "main"],
