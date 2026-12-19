@@ -13,6 +13,7 @@
     "start": "node scripts/start.js",
     "web": "node scripts/web-preview.js",
     "test": "node --test",
+    "test:ci": "node scripts/test-ci.js",
     "pack": "electron-builder --dir --config.appId=app.mitra.desktop.dev --publish never",
     "dist": "electron-builder --publish never",
     "servers": "node scripts/whisper.js && node scripts/llama.js",

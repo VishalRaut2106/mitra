@@ -142,28 +142,28 @@ mitra/
 └── test/                # Node test suite (node --test)
 ```
 
-## Build from source
+## Build from source & contribute
 
-Requires [Node.js 22.13+](https://nodejs.org) and Git.
+Requires [Node.js 22.13+](https://nodejs.org) and Git. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ```bash
 git clone https://github.com/vishalraut2106/mitra.git
 cd mitra
 npm ci
 npm start            # launch Mitra in development
-npm test             # run the unit test suite
+npm run test:ci      # run the CI test suite
 npm run pack         # build unpacked app directory
 ```
 
 Build platform installers into `dist/`:
 
 ```bash
-npx electron-builder --win --x64 --publish never      # Windows installer & portable zip
-npx electron-builder --mac dmg zip --arm64 --publish never  # macOS (run on macOS)
-npm run dist:linux                                    # Linux AppImage & tar.gz
+npm run whisper && npx electron-builder --win --x64 --publish never  # Windows installer & portable zip
+npx electron-builder --mac dmg zip --arm64 --publish never           # macOS (run on macOS)
+npm run dist:linux                                                   # Linux AppImage & tar.gz
 ```
 
-Releases for Windows and macOS are built automatically by GitHub Actions when a matching `v*` version tag (e.g., `v0.5.1`) is pushed or when **Run workflow** is triggered in the Actions tab. See [.github/workflows/release.yml](.github/workflows/release.yml).
+Pull requests targeting `main` run automated checks via [.github/workflows/ci.yml](.github/workflows/ci.yml). Releases for Windows and macOS are built automatically by GitHub Actions when a new version is pushed to `main`, a matching `v*` tag (e.g., `v1.0.0`) is pushed, or when **Run workflow** is triggered in the Actions tab. See [.github/workflows/release.yml](.github/workflows/release.yml).
 
 ---
 
