@@ -292,6 +292,30 @@
             </div>
           </div>
 
+          <div class="glass-card" id="fallbackCard">
+            <div class="card-top">
+              <span class="row-icon primary"><i data-icon="link"></i></span>
+              <div class="row-copy">
+                <div class="ollama-head">
+                  <h3>Fallback AI (Optional)</h3>
+                  <span id="fallbackStatus" class="pill-tag">Off</span>
+                </div>
+                <p id="fallbackHint">
+                  Optional backup AI using saved keys in preferences. If your
+                  primary AI hits a rate limit, quota, or network drop, Mitra
+                  takes a fresh screenshot, passes your goal and completed steps,
+                  and continues automatically.
+                </p>
+                <div class="ollama-picker">
+                  <label for="fallbackSelect">Backup provider</label>
+                  <select id="fallbackSelect" aria-label="Fallback AI">
+                    <option value="">Off (Do not switch)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="glass-card span-2" id="ollamaCard">
             <div class="card-top">
               <span class="row-icon primary"><i data-icon="terminal"></i></span>

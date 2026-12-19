@@ -621,13 +621,14 @@ function start(adapter) {
         "server",
         "update",
         "check-updates",
+        "set-fallback",
         "ollama-status",
         "start-ollama",
       ].includes(op)
     )
       return;
-    if (op === "update" || op === "check-updates") {
-      await adapter.dispatch(op);
+    if (op === "update" || op === "check-updates" || op === "set-fallback") {
+      await adapter.dispatch(op, data);
       return state();
     }
     if (op === "ollama-status" || op === "start-ollama") {

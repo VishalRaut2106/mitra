@@ -1,5 +1,6 @@
 const { languageCode } = require("./languages");
 const { pointerMode } = require("./input-guard");
+const { defaults } = require("./providers");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
 // own check, so a window can't store anything else.
@@ -11,6 +12,14 @@ const options = {
   slow: flag,
   shareControls: flag,
   automaticUpdates: flag,
+  fallbackProvider: (value) =>
+    value === "" || (typeof value === "string" && Object.hasOwn(defaults, value)),
+  fallbackModel: (value) =>
+    value === "" ||
+    (typeof value === "string" &&
+      value.trim().length > 0 &&
+      value.trim().length <= 256 &&
+      !/[\u0000-\u001f]/.test(value)),
   reviewMode: (value) => ["matters", "all", "never"].includes(value),
   speed: (value) => ["", "priority", "ultrafast"].includes(value),
   pointerMode: (value) => value === pointerMode(value),
