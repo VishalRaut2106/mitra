@@ -552,10 +552,18 @@ const screens = {
     let service,
       choice,
       mine = token;
+    const savedCredential = (s) =>
+      s.models.find((m) => {
+        const cred = prefs?.credentials?.[m.connection];
+        return cred?.saved || cred?.env;
+      });
+    const savedServices = services.filter((s) => savedCredential(s));
     const field = h("input.field", {
       type: "text",
       "aria-label": tr("API key"),
-      placeholder: tr("Paste a key"),
+      placeholder: savedServices.length
+        ? tr("API key added — paste a new key to change it")
+        : tr("Paste a key"),
       autocomplete: "off",
       spellcheck: "false",
     });
@@ -587,11 +595,27 @@ const screens = {
       },
       { disabled: true },
     );
-    function pick(found) {
+    function pick(found, fromSaved = false) {
       service = found;
-      tag.replaceChildren(h("i.st.ok"), service.name);
+      tag.replaceChildren(
+        h("i.st.ok"),
+        fromSaved
+          ? tr("{service} · API key added", { service: service.name })
+          : service.name,
+      );
+      if (fromSaved)
+        field.placeholder = tr("API key added — paste a new key to change it");
       privacy();
-      choice = service.models[0];
+      choice =
+        (fromSaved &&
+          ((prefs?.provider &&
+            service.models.find(
+              (m) => m.connection === prefs.provider && m.id === prefs.model,
+            )) ||
+            service.models.find(
+              (m) => m.id === prefs?.models?.[m.connection],
+            ))) ||
+        service.models[0];
       below.replaceChildren(
         choices(
           tr("Model"),
@@ -635,6 +659,9 @@ const screens = {
       const value = field.value.trim();
       // Keys stay hidden once something is there.
       field.type = value ? "password" : "text";
+      field.placeholder = savedServices.length
+        ? tr("API key added — paste a new key to change it")
+        : tr("Paste a key");
       service = choice = null;
       tag.replaceChildren();
       next.disabled = true;
@@ -665,24 +692,43 @@ const screens = {
           ),
         );
       below.replaceChildren(
-        h(
-          ".from",
-          null,
-          known.unknown
-            ? tr("Mitra doesn’t recognize this key. It works with keys from")
-            : tr("Works with keys from these. Choose one to get a key."),
-          h(
-            ".chips",
-            null,
-            ...services.map((s) =>
+        ...[
+          savedServices.length > 0 &&
+            !known.unknown &&
+            h(
+              ".from",
+              null,
+              tr(
+                "API key already added on {computer}. Choose one to use it, or paste a new key to change it.",
+                { computer: here() },
+              ),
               h(
-                "button",
-                { onclick: () => sky.invoke("getKey", s.keyPage) },
-                s.name,
+                ".chips",
+                null,
+                ...savedServices.map((s) =>
+                  h("button", { onclick: () => pick(s, true) }, s.name),
+                ),
+              ),
+            ),
+          h(
+            ".from",
+            null,
+            known.unknown
+              ? tr("Mitra doesn’t recognize this key. It works with keys from")
+              : tr("Works with keys from these. Choose one to get a key."),
+            h(
+              ".chips",
+              null,
+              ...services.map((s) =>
+                h(
+                  "button",
+                  { onclick: () => sky.invoke("getKey", s.keyPage) },
+                  s.name,
+                ),
               ),
             ),
           ),
-        ),
+        ].filter(Boolean),
       );
     }
     field.oninput = read;

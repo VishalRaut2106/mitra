@@ -312,11 +312,44 @@ const pages = {
   },
   switch() {
     const setup = (step) => () => sky.invoke("openSetup", step).catch(fail);
+    const saved = services
+      .map((s) => {
+        const active = s.models.find((m) => m.connection === prefs.provider);
+        const match =
+          active ||
+          s.models.find((m) => {
+            const cred = prefs.credentials?.[m.connection];
+            return cred?.saved || cred?.env;
+          });
+        const cred = match && prefs.credentials?.[match.connection];
+        if (!match || !(cred?.saved || cred?.env)) return null;
+        const modelId = prefs.models?.[match.connection] || match.id;
+        const current = !!active && prefs.configured;
+        return opens(
+          s.name,
+          cred.env
+            ? tr("Key from {variable} · {model}", {
+                variable: cred.env,
+                model: modelName(modelId),
+              })
+            : tr("API key added · {model}", { model: modelName(modelId) }),
+          attempt(() =>
+            connect(match.connection, modelId).then(() => go("ai")),
+          ),
+          { value: current ? tr("Current") : tr("Use") },
+        );
+      })
+      .filter(Boolean);
     return [
+      ...(saved.length
+        ? [h(".lab", null, tr("Saved on {computer}", { computer: here() })), ...saved]
+        : []),
       opens("ChatGPT", tr("Uses the plan you already have"), setup("chatgpt")),
       opens(
         tr("API key"),
-        tr("OpenAI, Google, OpenRouter, Vercel and more"),
+        saved.length
+          ? tr("API key added — change or add another")
+          : tr("OpenAI, Google, OpenRouter, Vercel and more"),
         setup("key"),
       ),
       opens(

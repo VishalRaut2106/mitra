@@ -750,6 +750,31 @@ const korean = {
     "로컬 Whisper가 {seconds}초 안에 응답하지 않았습니다. 더 짧은 명령이나 더 작은 Whisper 모델을 사용하세요.",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "로컬 모델이 {seconds}초 안에 응답하지 않았습니다. 더 작은 모델을 사용하거나 요청을 줄여 보세요.",
+  "Could not start Windows Speech recognition. Check your microphone.":
+    "Windows 음성 인식을 시작할 수 없습니다. 마이크를 확인하세요.",
+  "Starting Ollama…": "Ollama 시작 중…",
+  "Start Ollama now": "지금 Ollama 시작",
+  "Key from {variable} · {model}": "{variable}의 키 · {model}",
+  "API key added · {model}": "API 키 추가됨 · {model}",
+  Current: "현재 사용 중",
+  Use: "사용",
+  "Saved on {computer}": "{computer}에 저장됨",
+  "API key added — change or add another":
+    "API 키 추가됨 — 변경하거나 다른 키 추가",
+  "API key added — paste a new key to change it":
+    "API 키 추가됨 — 변경하려면 새 키를 붙여넣으세요",
+  "{service} · API key added": "{service} · API 키 추가됨",
+  "API key already added on {computer}. Choose one to use it, or paste a new key to change it.":
+    "{computer}에 API 키가 이미 추가되어 있습니다. 사용하려면 선택하거나, 변경하려면 새 키를 붙여넣으세요.",
+  "Using Local Ollama? Direct 3-step start:":
+    "로컬 Ollama를 사용하시나요? 3단계로 바로 시작하세요:",
+  "Start Local Ollama (http://localhost:11434)":
+    "로컬 Ollama 시작 (http://localhost:11434)",
+  "Not started": "시작되지 않음",
+  "Ollama started": "Ollama 시작됨",
+  "Pull Model & Connect": "모델 다운로드 및 연결",
+  "Click Try again (Mitra will start Ollama), or run: ollama serve -> ollama pull <your-vision-model>.":
+    "다시 시도를 클릭하거나(Mitra가 Ollama를 시작합니다) 다음을 실행하세요: ollama serve -> ollama pull <your-vision-model>.",
 };
 
 const simplifiedChinese = {
@@ -1509,6 +1534,30 @@ const simplifiedChinese = {
     "本地 Whisper 超过 {seconds} 秒未完成识别。请缩短指令或换用更小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本地模型超过 {seconds} 秒未回复。请换用更小的模型或缩短请求。",
+  "Could not start Windows Speech recognition. Check your microphone.":
+    "无法启动 Windows 语音识别。请检查麦克风。",
+  "Starting Ollama…": "正在启动 Ollama…",
+  "Start Ollama now": "立即启动 Ollama",
+  "Key from {variable} · {model}": "来自 {variable} 的密钥 · {model}",
+  "API key added · {model}": "已添加 API 密钥 · {model}",
+  Current: "当前",
+  Use: "使用",
+  "Saved on {computer}": "已保存在{computer}",
+  "API key added — change or add another": "已添加 API 密钥 — 更换或添加其他密钥",
+  "API key added — paste a new key to change it":
+    "已添加 API 密钥 — 粘贴新密钥即可更换",
+  "{service} · API key added": "{service} · 已添加 API 密钥",
+  "API key already added on {computer}. Choose one to use it, or paste a new key to change it.":
+    "{computer}上已添加 API 密钥。选择一个即可使用，或粘贴新密钥进行更换。",
+  "Using Local Ollama? Direct 3-step start:":
+    "使用本地 Ollama？直接 3 步启动：",
+  "Start Local Ollama (http://localhost:11434)":
+    "启动本地 Ollama (http://localhost:11434)",
+  "Not started": "未启动",
+  "Ollama started": "Ollama 已启动",
+  "Pull Model & Connect": "拉取模型并连接",
+  "Click Try again (Mitra will start Ollama), or run: ollama serve -> ollama pull <your-vision-model>.":
+    "点击“重试”（Mitra 会启动 Ollama），或运行：ollama serve -> ollama pull <your-vision-model>。",
 };
 
 const traditionalChinese = {
@@ -2269,6 +2318,30 @@ const traditionalChinese = {
     "本機 Whisper 超過 {seconds} 秒仍未完成辨識。請縮短指令或改用較小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本機模型超過 {seconds} 秒仍未回覆。請改用較小的模型或縮短請求。",
+  "Could not start Windows Speech recognition. Check your microphone.":
+    "無法啟動 Windows 語音辨識。請檢查麥克風。",
+  "Starting Ollama…": "正在啟動 Ollama…",
+  "Start Ollama now": "立即啟動 Ollama",
+  "Key from {variable} · {model}": "來自 {variable} 的金鑰 · {model}",
+  "API key added · {model}": "已新增 API 金鑰 · {model}",
+  Current: "目前",
+  Use: "使用",
+  "Saved on {computer}": "已儲存在{computer}",
+  "API key added — change or add another": "已新增 API 金鑰 — 更換或新增其他金鑰",
+  "API key added — paste a new key to change it":
+    "已新增 API 金鑰 — 貼上新金鑰即可更換",
+  "{service} · API key added": "{service} · 已新增 API 金鑰",
+  "API key already added on {computer}. Choose one to use it, or paste a new key to change it.":
+    "{computer}上已新增 API 金鑰。選擇一個即可使用，或貼上新金鑰進行更換。",
+  "Using Local Ollama? Direct 3-step start:":
+    "使用本機 Ollama？直接 3 步啟動：",
+  "Start Local Ollama (http://localhost:11434)":
+    "啟動本機 Ollama (http://localhost:11434)",
+  "Not started": "未啟動",
+  "Ollama started": "Ollama 已啟動",
+  "Pull Model & Connect": "下載模型並連線",
+  "Click Try again (Mitra will start Ollama), or run: ollama serve -> ollama pull <your-vision-model>.":
+    "按一下「重試」（Mitra 會啟動 Ollama），或執行：ollama serve -> ollama pull <your-vision-model>。",
 };
 
 const translations = {
