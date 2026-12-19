@@ -3,6 +3,7 @@ import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import type { AvatarHandle } from "@bible-strong/avatar-react";
+import { GitHubStarBadge } from "./components/GitHubStarBadge";
 import { Onee } from "./components/OneeAvatar";
 import { OneeGuide, type OneeGuideHandle } from "./components/OneeGuide";
 import {
@@ -233,6 +234,7 @@ export function App() {
           </nav>
 
           <div className="header-actions">
+            <GitHubStarBadge />
             <button
               type="button"
               className="btn btn-sm header-watch-btn"
