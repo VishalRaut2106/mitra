@@ -445,20 +445,25 @@ function capture() {
   if (opening) return opening;
   const v = displayVersion;
   opening = (async () => {
-    const s = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: 24 },
-      audio: false,
-    });
-    if (v !== displayVersion) {
-      s.getTracks().forEach((t) => t.stop());
-      throw Error("Cancelled");
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 24 },
+        audio: false,
+      });
+      if (v !== displayVersion) {
+        s.getTracks().forEach((t) => t.stop());
+        throw Error("Cancelled");
+      }
+      display = s;
+      s.getVideoTracks()[0].onended = () => {
+        if (s === display) sky.send("stop");
+      };
+      video.srcObject = s;
+      await video.play();
+    } catch (error) {
+      if (v === displayVersion) opening = null;
+      throw error;
     }
-    display = s;
-    s.getVideoTracks()[0].onended = () => {
-      if (s === display) sky.send("stop");
-    };
-    video.srcObject = s;
-    await video.play();
   })();
   return opening;
 }

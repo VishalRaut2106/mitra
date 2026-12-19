@@ -84,7 +84,7 @@ function start(adapter) {
       process.env;
     const child = (listener = spawn(
       path.join(SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
-      ["-NoProfile", "-NonInteractive", "-File", script("wake.ps1")],
+      ["-Sta", "-NoProfile", "-NonInteractive", "-File", script("wake.ps1")],
       {
         env: { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH },
         windowsHide: true,

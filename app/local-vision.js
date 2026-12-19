@@ -337,6 +337,7 @@ class LocalVision {
         this.arm();
         this.status("Transcribing locally…");
         text = await this.speech.transcript(audio, signal, pending);
+        log("local", `whisper transcript=${JSON.stringify(text || "")}`);
         if (signal.aborted) return;
         if (!text) return noTranscript(this);
         this.partial?.(text);

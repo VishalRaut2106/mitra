@@ -1173,8 +1173,20 @@ function stopLocalDictation() {
     localDictation = null;
   }
 }
-function stop(message = "") {
-  log("stop", message || "stop() called", { busy, voice, provider: configured() ? provider() : "local" });
+function stop(message = "", caller = "") {
+  const trace =
+    caller ||
+    new Error().stack
+      ?.split("\n")
+      .slice(2, 4)
+      .map((l) => l.trim())
+      .join(" <- ");
+  log("stop", message || "stop() called", {
+    busy,
+    voice,
+    provider: configured() ? effectiveProvider() : "local",
+    caller: trace,
+  });
   stopLocalDictation();
   numbers.clear();
   shortcuts.reset();
@@ -1328,6 +1340,36 @@ async function media(kind, arg) {
   }
   return frame;
 }
+async function windowsDesktopImage(kind, arg) {
+  const disp = primary();
+  const scaleFactor = disp.scaleFactor || 1;
+  const pxW = Math.round(disp.bounds.width * scaleFactor);
+  const pxH = Math.round(disp.bounds.height * scaleFactor);
+  const scale = Math.min(1, 1920 / Math.max(pxW, pxH));
+  const sources = await desktopCapturer.getSources({
+    types: ["screen"],
+    thumbnailSize: {
+      width: Math.max(1, Math.round(pxW * scale)),
+      height: Math.max(1, Math.round(pxH * scale)),
+    },
+  });
+  const source =
+    sources.find((s) => s.display_id === String(disp.id)) || sources[0];
+  const img = source?.thumbnail;
+  if (!img || img.isEmpty()) return null;
+  if (kind === "crop") {
+    const size = img.getSize();
+    return img
+      .crop({
+        x: Math.floor((size.width * arg.x) / 1000),
+        y: Math.floor((size.height * arg.y) / 1000),
+        width: Math.max(1, Math.floor((size.width * arg.w) / 1000)),
+        height: Math.max(1, Math.floor((size.height * arg.h) / 1000)),
+      })
+      .toDataURL();
+  }
+  return "data:image/jpeg;base64," + img.toJPEG(85).toString("base64");
+}
 async function grab(kind, arg) {
   if (driver.gnome && kind === "record") shared();
   if (compositor && kind !== "record") {
@@ -1349,20 +1391,32 @@ async function grab(kind, arg) {
       img = img.resize(width >= height ? { width: 1440 } : { height: 1440 });
     return "data:image/jpeg;base64," + img.toJPEG(78).toString("base64");
   }
-  return new Promise((resolve, reject) => {
-    const id = ++requestId;
-    const timer = setTimeout(
-      () => requests.get(id)?.(null, "Screen capture timed out."),
-      25000,
-    );
-    requests.set(id, (value, error) => {
-      clearTimeout(timer);
-      requests.delete(id);
-      if (error) reject(Error(error));
-      else resolve(value);
+  if (process.platform === "win32" && !driver.gnome && kind !== "record") {
+    const shot = await windowsDesktopImage(kind, arg);
+    if (shot) return shot;
+  }
+  try {
+    return await new Promise((resolve, reject) => {
+      const id = ++requestId;
+      const timer = setTimeout(
+        () => requests.get(id)?.(null, "Screen capture timed out."),
+        25000,
+      );
+      requests.set(id, (value, error) => {
+        clearTimeout(timer);
+        requests.delete(id);
+        if (error) reject(Error(error));
+        else resolve(value);
+      });
+      ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
     });
-    ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
-  });
+  } catch (error) {
+    if (kind === "record" || driver.gnome || process.platform !== "win32")
+      throw error;
+    const shot = await windowsDesktopImage(kind, arg);
+    if (!shot) throw error;
+    return shot;
+  }
 }
 function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
@@ -2204,14 +2258,14 @@ ipcMain.on("resize", (event, width, height) => {
 ipcMain.on("stop", (event, reason) => {
   if (setup?.trial) return setup.failedTrial();
   if (event.sender === bar?.webContents && reason === "microphone")
-    return stop("Voice stopped. Check your microphone and try again.");
-  stop();
+    return stop("Voice stopped. Check your microphone and try again.", "ipc:microphone");
+  stop("", `ipc:stop(${reason || "bar"})`);
 });
 ipcMain.on("quit", (event) => {
   if (event.sender === bar?.webContents) app.quit();
 });
 ipcMain.on("hide", () => {
-  if (busy || voice || reviewing()) stop();
+  if (busy || voice || reviewing()) stop("", "ipc:hide");
   if (!bar.isDestroyed()) bar.hide();
   log("bar", "Dynamic Island hidden");
 });
@@ -2323,7 +2377,10 @@ async function startListening(requested, automatic) {
   ui("busy", false);
   presence?.setToolTip(listeningTip());
   watchEscape();
-  return { capture: !compositor, rate: client.rate || 24000 };
+  return {
+    capture: !compositor && process.platform !== "win32",
+    rate: client.rate || 24000,
+  };
 }
 async function startWindowsVoice(requested) {
   stopLocalDictation();
@@ -2791,29 +2848,38 @@ else
       };
     session.defaultSession.setDisplayMediaRequestHandler(
       async (req, callback) => {
+        let settled = false;
+        const respond = (choice) => {
+          if (settled) return;
+          settled = true;
+          try {
+            callback(choice);
+          } catch {}
+        };
         if (waylandOnly || req.frame !== bar.webContents.mainFrame)
-          return callback({});
+          return respond({});
         const token = epoch;
         const selected = driver.gnome && driver.portal.bounds;
-        if (driver.gnome && !selected) return callback({});
+        if (driver.gnome && !selected) return respond({});
         try {
           const sources = await desktopCapturer.getSources({
             types: ["screen"],
             thumbnailSize: { width: 0, height: 0 },
           });
-          if (token !== epoch) return callback({});
+          if (token !== epoch) return respond({});
           if (driver.gnome) {
             const source =
               selected === driver.portal.bounds &&
               portalSource(sources, screen.getAllDisplays(), selected);
-            return callback(source ? { video: source } : {});
+            return respond(source ? { video: source } : {});
           }
           const video =
             sources.find((s) => s.display_id === String(primary().id)) ||
-            (sources.length === 1 ? sources[0] : null);
-          callback(video ? { video } : {});
+            sources[0] ||
+            null;
+          respond(video ? { video } : {});
         } catch {
-          callback({});
+          respond({});
         }
       },
     );

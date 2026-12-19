@@ -115,10 +115,10 @@ function paint(d) {
     if (d.kind === "update" && upd?.version)
       toast("Mitra v" + upd.version + " is available — click Update");
   }
-  // With a live voice model, Hey Mitra should start the AI by default.
+  // With an AI provider configured, Hey Mitra should start AI voice by default.
   if (
     !modeChosen &&
-    d.direct &&
+    (d.direct || d.configured) &&
     $("mode").value !== "live" &&
     d.wake === "off"
   ) {
