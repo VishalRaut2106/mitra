@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "private": true,
   "description": "Voice and screen AI assistant for Windows, macOS and Linux in Hindi, English and Hinglish",
-  "author": "vishalraut2106",
+  "author": {
+    "name": "Vishal Raut",
+    "url": "https://github.com/VishalRaut2106/mitra"
+  },
   "main": "app/main.js",
   "scripts": {
     "start": "node scripts/start.js",
@@ -76,6 +79,20 @@
         "nsis",
         "zip"
       ],
+      "legalTrademarks": "Mitra",
+      "requestedExecutionLevel": "asInvoker",
+      "extraResources": [
+        {
+          "from": "vendor/whisper/win-${arch}",
+          "to": "whisper",
+          "filter": [
+            "whisper-server.exe",
+            "whisper-server-compat.exe",
+            "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        }
+      ],
       "files": [
         "app/**",
         "assets/**",
@@ -113,6 +130,7 @@
       ]
     },
     "artifactName": "Mitra-${version}-${os}-${arch}.${ext}",
+    "copyright": "Copyright © 2026 Vishal Raut",
     "extraResources": [
       "LICENSE"
     ],
@@ -121,8 +139,13 @@
       "nsis": "0.0.0"
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "license": "LICENSE",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
       "packElevateHelper": false,
       "artifactName": "Mitra-${version}-win-${arch}-Setup.exe",
       "shortcutName": "Mitra",

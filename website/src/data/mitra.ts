@@ -11,9 +11,9 @@ export const DOWNLOADS: DownloadRow[] = [
   {
     id: "windows-exe",
     platform: "Windows 10 and 11 (64-bit)",
-    fileLabel: "Mitra-Windows-Setup.exe",
-    notes: "NSIS installer with Start menu shortcut and automatic updates.",
-    url: "https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Windows-Setup.exe",
+    fileLabel: "Mitra-Setup.exe",
+    notes: "Guided NSIS installer with license agreement, shortcuts, and automatic updates.",
+    url: "https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Setup.exe",
     ctaLabel: "Download Installer",
   },
   {

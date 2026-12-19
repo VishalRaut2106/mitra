@@ -33,7 +33,8 @@ let modeChosen = false;
 let current = {},
   toastTimer,
   lab = false,
-  dictating = false;
+  dictating = false,
+  announcedUpdateVersion = "";
 function tab(id) {
   for (const s of all("section")) s.hidden = s.id !== id;
   for (const b of all("nav button"))
@@ -96,6 +97,9 @@ function paint(d) {
   const upd = d.update;
   const ver = d.version || "0.5.0";
   const badge = $("versionBadge");
+  const banner = $("updateBanner");
+  const bannerText = $("updateBannerText");
+  const bannerBtn = $("updateBannerBtn");
   if (badge) {
     const busyUpd = !!upd?.progress;
     const hasUpdate = Boolean(upd && upd.version);
@@ -106,14 +110,35 @@ function paint(d) {
         ? "Update · " + upd.percent + "%"
         : "Updating…"
       : hasUpdate
-        ? "Update"
+        ? "Update · v" + upd.version
         : "v" + ver;
     badge.title = hasUpdate
       ? "Update available: v" + upd.version + " — Click to update Mitra"
       : "Mitra v" + ver + " · Click to check for updates";
     badge.onclick = () => action(hasUpdate ? "update" : "check-updates");
-    if (d.kind === "update" && upd?.version)
+    if (banner && bannerText && bannerBtn) {
+      banner.hidden = !(hasUpdate || busyUpd);
+      if (busyUpd) {
+        bannerText.textContent =
+          (upd.progress || "Downloading update…") +
+          (typeof upd.percent === "number" ? " (" + upd.percent + "%)" : "");
+        bannerBtn.disabled = true;
+        bannerBtn.textContent = "Downloading…";
+      } else if (hasUpdate) {
+        bannerText.textContent = upd.ready
+          ? "Mitra v" + upd.version + " is ready — click to restart and install."
+          : "Mitra v" + upd.version + " is available (you are on v" + ver + ").";
+        bannerBtn.disabled = false;
+        bannerBtn.textContent = upd.ready ? "Restart & Update" : "Update now";
+        bannerBtn.onclick = () => action("update");
+      }
+    }
+    if (hasUpdate && upd.version !== announcedUpdateVersion) {
+      announcedUpdateVersion = upd.version;
       toast("Mitra v" + upd.version + " is available — click Update");
+    } else if (!hasUpdate) {
+      announcedUpdateVersion = "";
+    }
   }
   // With an AI provider configured, Hey Mitra should start AI voice by default.
   if (

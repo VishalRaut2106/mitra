@@ -1,4 +1,4 @@
-imporve all<div align="center">
+<div align="center">
 
 <img src="assets/mitra.png" width="96" alt="Mitra logo" />
 
@@ -8,7 +8,7 @@ imporve all<div align="center">
 
 Control your desktop in **Hindi, English, or Hinglish** (plus 100+ languages). Ask Mitra to open apps, search YouTube or Google, type notes, click buttons by number, or run multi-step screen tasks while you keep your hands free.
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Windows-Setup.exe)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Setup.exe)
 [![Download for Mac](<https://img.shields.io/badge/Download-Mac%20(Apple%20silicon)-111111?style=for-the-badge&logo=apple&logoColor=white>)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Mac-AppleSilicon.dmg)
 [![Latest Release](https://img.shields.io/github/v/release/VishalRaut2106/mitra?style=for-the-badge&logo=github&logoColor=white&label=Latest%20Release&color=6b5b4b)](https://github.com/VishalRaut2106/mitra/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/VishalRaut2106/mitra/total?style=for-the-badge&label=Downloads&color=2c7a5b)](https://github.com/VishalRaut2106/mitra/releases)
@@ -31,7 +31,7 @@ Control your desktop in **Hindi, English, or Hinglish** (plus 100+ languages). A
 
 | Platform                   | File                                                                                                                                                                                                                                                        | Notes                                                                                              |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| **Windows 10/11** (64-bit) | [![Mitra-Windows-Setup.exe](https://img.shields.io/badge/Installer-Mitra--Windows--Setup.exe-2563eb?style=flat-square&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Windows-Setup.exe)              | One-click NSIS installer. Adds Mitra to the Start menu.                                            |
+| **Windows 10/11** (64-bit) | [![Mitra-Setup.exe](https://img.shields.io/badge/Installer-Mitra--Setup.exe-2563eb?style=flat-square&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Setup.exe)              | Guided NSIS installer with MIT license agreement, Desktop &amp; Start menu shortcuts.             |
 | **Windows** (portable)     | [![Mitra-Windows-Portable.zip](https://img.shields.io/badge/Portable-Mitra--Windows--Portable.zip-0284c7?style=flat-square&logo=windows&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Windows-Portable.zip)      | Unzip anywhere and run `Mitra.exe`. No install required.                                           |
 | **macOS** (Apple silicon)  | [![Mitra-Mac-AppleSilicon.dmg](https://img.shields.io/badge/Apple%20Silicon-Mitra--Mac--AppleSilicon.dmg-111111?style=flat-square&logo=apple&logoColor=white)](https://github.com/VishalRaut2106/mitra/releases/latest/download/Mitra-Mac-AppleSilicon.dmg) | Open the disk image and drag Mitra to Applications.                                                |
 | **Linux** (x64)            | [![Build Linux](https://img.shields.io/badge/Source-npm%20run%20dist%3Alinux-ea580c?style=flat-square&logo=linux&logoColor=white)](#build-from-source)                                                                                                      | Produces `AppImage` and `.tar.gz`. Supports X11, GNOME Wayland (portal), Hyprland, Sway, and niri. |

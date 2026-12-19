@@ -534,6 +534,7 @@ const updates = new Updates({
     availableUpdate = info
       ? { version: info.version, automatic: !!info.automatic }
       : null;
+    refreshSettings();
     if (hub) hub.notify(info ? "update" : "sync");
   },
   onOpen: () => {
@@ -3056,6 +3057,9 @@ else
               update: availableUpdate
                 ? {
                     ...availableUpdate,
+                    ready:
+                      !!updates.ready &&
+                      updates.ready.version === availableUpdate.version,
                     progress: updateProgress || "",
                     percent: updatePercent,
                   }

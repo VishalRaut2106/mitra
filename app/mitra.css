@@ -234,6 +234,27 @@ body.title-overlay header.topbar {
   opacity: 0.85;
   cursor: wait;
 }
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  background: color-mix(in srgb, #f59e0b 14%, var(--glass-bg));
+  border: 1px solid color-mix(in srgb, #f59e0b 45%, var(--glass-border));
+  font-size: 13px;
+  font-weight: 560;
+}
+.update-banner[hidden] {
+  display: none;
+}
+.update-banner button.sm {
+  padding: 5px 12px;
+  font-size: 12px;
+  border-radius: 999px;
+}
 #model {
   display: inline-flex;
   align-items: center;
