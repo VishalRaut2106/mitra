@@ -469,6 +469,9 @@ test("open accepts listed programs in any case and common aliases", () => {
     ["Safari", "browser"],
     ["Web Browser", "browser"],
     ["Finder", "files"],
+    ["File Manager", "files"],
+    ["Explorer", "files"],
+    ["This PC", "files"],
     ["System Settings", "settings"],
     ["Downloads", "downloads"],
   ]) {

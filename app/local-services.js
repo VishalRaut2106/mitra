@@ -1,3 +1,6 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
 const { whisperLanguage } = require("./languages");
 const { translate } = require("./i18n");
 // The only configurable part of a local endpoint is its TCP port. Never follow
@@ -113,6 +116,192 @@ async function warmupOllama(model, request = fetch) {
       signal: AbortSignal.timeout(8000),
     });
   } catch {}
+}
+const defaultOllamaModel = "qwen3-vl:2b-instruct";
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function ollamaBinary({
+  platform = process.platform,
+  env = process.env,
+  existsSync = fs.existsSync,
+} = {}) {
+  if (platform === "win32") {
+    for (const candidate of [
+      env.LOCALAPPDATA &&
+        path.join(env.LOCALAPPDATA, "Programs", "Ollama", "ollama.exe"),
+      env.ProgramFiles && path.join(env.ProgramFiles, "Ollama", "ollama.exe"),
+    ]) {
+      if (candidate && existsSync(candidate)) return candidate;
+    }
+  }
+  return "ollama";
+}
+function localOllamaModels(list) {
+  const models = Array.isArray(list?.models) ? list.models : [];
+  return models
+    .filter(
+      (m) =>
+        m &&
+        typeof m === "object" &&
+        localModel(m.name) &&
+        !m.remote_host &&
+        !m.remote_model,
+    )
+    .map((m) => m.name);
+}
+async function detectVisionModels(models, request = fetch, signal) {
+  const candidates = models.slice(0, 20);
+  if (!candidates.length) return { visionModels: [], checked: false };
+  const results = await Promise.allSettled(
+    candidates.map((id) =>
+      get("ollama", "/api/show", request, signal, { model: id }).then((info) => ({
+        id,
+        info,
+      })),
+    ),
+  );
+  let sawCapabilities = false;
+  const visionModels = [];
+  for (const r of results) {
+    if (r.status !== "fulfilled") continue;
+    const { id, info } = r.value || {};
+    if (!info || info.remote_host || info.remote_model) continue;
+    if (Array.isArray(info.capabilities)) {
+      sawCapabilities = true;
+      if (info.capabilities.includes("vision")) visionModels.push(id);
+    }
+  }
+  return {
+    visionModels: sawCapabilities ? visionModels : models,
+    checked: sawCapabilities,
+  };
+}
+async function ollamaStatus({
+  model = "",
+  request = fetch,
+  signal,
+} = {}) {
+  const preferred = localModel(model) ? model : "";
+  try {
+    const list = await get("ollama", "/api/tags", request, signal);
+    const models = localOllamaModels(list);
+    const { visionModels, checked } = await detectVisionModels(
+      models,
+      request,
+      signal,
+    );
+    const pool = visionModels.length ? visionModels : [];
+    const chosen =
+      (preferred && pool.includes(preferred) && preferred) ||
+      pool[0] ||
+      (preferred && models.includes(preferred) && !checked ? preferred : "") ||
+      "";
+    return {
+      running: true,
+      models,
+      visionModels: pool,
+      hasModel: pool.length > 0 && (!preferred || pool.includes(preferred)),
+      model: chosen,
+      suggestedModel: defaultOllamaModel,
+      url: endpoint("ollama") + "/v1",
+      error: "",
+    };
+  } catch {
+    return {
+      running: false,
+      models: [],
+      visionModels: [],
+      hasModel: false,
+      model: preferred,
+      suggestedModel: defaultOllamaModel,
+      url: endpoint("ollama") + "/v1",
+      error: "Ollama is not running.",
+    };
+  }
+}
+async function pullOllamaModel(
+  model = defaultOllamaModel,
+  { request = fetch, signal } = {},
+) {
+  if (!localModel(model))
+    throw Error("Choose a valid local Ollama model name.");
+  const res = await request(endpoint("ollama") + "/api/pull", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, stream: false }),
+    redirect: "error",
+    signal: AbortSignal.any([
+      AbortSignal.timeout(300000),
+      ...(signal ? [signal] : []),
+    ]),
+  });
+  if (!res.ok) throw Error("Ollama pull returned " + res.status);
+  return res.json().catch(() => ({ status: "success" }));
+}
+let startingOllama = null;
+async function startOllama({
+  model = "",
+  pull = false,
+  request = fetch,
+  signal,
+  spawnFn = spawn,
+  existsSync = fs.existsSync,
+  delay = wait,
+  timeoutMs = 8000,
+  platform = process.platform,
+} = {}) {
+  const run = async () => {
+    const requested = localModel(model) ? model : "";
+    let state = await ollamaStatus({ model: requested, request, signal });
+    let started = false;
+    if (!state.running) {
+      let failed = "";
+      try {
+        const bin = ollamaBinary({ existsSync, platform });
+        // On Windows, detached:true forces CREATE_NEW_CONSOLE (a visible cmd
+        // popup) for console binaries like ollama.exe even with windowsHide.
+        const child = spawnFn(bin, ["serve"], {
+          detached: platform !== "win32",
+          shell: false,
+          stdio: "ignore",
+          windowsHide: true,
+        });
+        child?.on?.("error", (err) => {
+          failed = err?.code || err?.message || "spawn-error";
+        });
+        child?.unref?.();
+        started = true;
+      } catch (err) {
+        failed = err?.code || err?.message || "spawn-error";
+      }
+      const deadline = Date.now() + timeoutMs;
+      while (!state.running && !failed && !signal?.aborted && Date.now() < deadline) {
+        await delay(350);
+        state = await ollamaStatus({ model: requested, request, signal });
+      }
+      if (!state.running) {
+        return {
+          ...state,
+          installed: failed !== "ENOENT",
+          started: false,
+          error:
+            failed === "ENOENT"
+              ? "Ollama is not installed on this computer."
+              : "Ollama did not answer yet. Run `ollama serve` or open the Ollama app.",
+        };
+      }
+    }
+    const targetPull = requested || defaultOllamaModel;
+    if (pull && !state.visionModels.includes(targetPull)) {
+      await pullOllamaModel(targetPull, { request, signal });
+      state = await ollamaStatus({ model: targetPull, request, signal });
+    }
+    return { ...state, installed: true, started };
+  };
+  if (startingOllama) return startingOllama;
+  const p = (startingOllama = run().finally(() => {
+    if (startingOllama === p) startingOllama = null;
+  }));
+  return p;
 }
 async function ready(name, request = fetch, signal) {
   if (name === "whisper" && packaged) {
@@ -267,9 +456,9 @@ async function transcribe(wav, request, signal, language, tr) {
   );
   form.append("response_format", "json");
   form.append("temperature", "0");
-  form.append("language", token);
+  form.append("language", language === "hi-Latn" ? "auto" : token);
   form.append("translate", "false");
-  const hint = vocabulary[token];
+  const hint = language === "hi-Latn" ? "" : vocabulary[token];
   if (hint) form.append("prompt", hint);
   const requestSignal = AbortSignal.any([
     signal,
@@ -329,6 +518,10 @@ module.exports = {
   studioModel,
   verifyOllama,
   warmupOllama,
+  ollamaBinary,
+  ollamaStatus,
+  pullOllamaModel,
+  startOllama,
   transcribe,
   timeoutError,
 };

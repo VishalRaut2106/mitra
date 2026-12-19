@@ -23,9 +23,12 @@ test("Hinglish and Hindi shortcuts", () => {
   for (const [phrase, action, text] of [
     ["Notepad kholo", "open", "notepad"],
     ["Chrome kholo", "open", "chrome"],
+    ["File Manager kholo", "open", "files"],
     ["Mitra, likho Hello", "type", "Hello"],
     ["लिखो नमस्ते", "type", "नमस्ते"],
     ["agla tab", "press", "ctrl+tab"],
+    ["copy karo", "press", "primary+c"],
+    ["paste karo", "press", "primary+v"],
   ]) {
     const v = local(phrase);
     assert.equal(v.action, action);

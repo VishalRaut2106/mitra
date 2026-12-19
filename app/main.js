@@ -31,7 +31,7 @@ if (waylandOnly && !wayland) {
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFile } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 const { promisify } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
 const {
@@ -40,7 +40,13 @@ const {
   languageInstructions,
   whisperLanguage,
 } = require("./languages");
-const { LocalCommands, folders, programs, validate } = require("./commands");
+const {
+  LocalCommands,
+  folders,
+  programs,
+  validate,
+  normalizeShortcut,
+} = require("./commands");
 const { windowsApps, openWindowsApp } = require("./windows-apps");
 const Live = require("./realtime");
 const { Gemini } = require("./gemini");
@@ -52,6 +58,8 @@ const {
   ready,
   discover,
   warmupOllama,
+  startOllama,
+  ollamaStatus,
   transcribe,
   endpoint,
   usePackagedWhisper,
@@ -95,7 +103,7 @@ const { frontApp } = require("./controls/front");
 const { Numbers, numberCommand } = require("./controls/numbers");
 const { platformAccess } = require("./controls/platform");
 const { pointTarget } = require("./controls/map");
-const { closeLabelWorker } = require("./pointing");
+const { closeLabelWorker, readWords } = require("./pointing");
 const { romanize } = require("./hinglish");
 const { isWorkflow, managesWorkflows, workflow } = require("./workflows");
 const {
@@ -111,11 +119,13 @@ const {
   pointerMode,
   movedDuringAction,
   watchMovement,
+  watchIntentionalMovement,
   alignWindowsPointer,
   typeWindowsText,
 } = require("./input-guard");
 const { calibrateDisplay } = require("./display-dpi");
 const { language, translate } = require("./i18n");
+const { log } = require("./log");
 let locale = "en";
 const tr = (text, values) => translate(locale, text, values);
 const mitra = require("./mitra");
@@ -266,6 +276,7 @@ const status = (text) => {
 };
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 function end(kind, data) {
+  log("ui", `end kind=${kind}`, kind === "notice" ? data?.title : data);
   ui("end", {
     kind,
     ...(kind === "notice" ? { notice: data } : { text: data }),
@@ -286,6 +297,7 @@ let request = "",
   acted = false;
 function problem(message) {
   const original = originals.get(message) || message;
+  log("problem", original, message !== original ? { translated: message } : undefined);
   if (original === "Action cancelled") {
     if (!answered || answered.why === "stop") return;
     return end("notice", unanswered(answered.why, answered.effect, tr));
@@ -363,49 +375,55 @@ const guard = new Guard({
   },
   showLabel: mark,
   read: () => media("frame"),
+  readWords,
   front: frontApp,
   approve: async (proposal) => {
     let keyboard = false;
-    const spoken = await canHearAnswer(proposal.signal);
-    const allowed = await approve(proposal, tr, {
-      locale,
-      display: shared(),
-      anchor: driver.gnome ? undefined : layout.anchor(),
-      globalKeys: !driver.gnome,
-      listen: spoken ? listenForAnswer : undefined,
-      onEnd: (why, question) => {
-        answered = { why, question, effect: proposal.kind };
-      },
-      onStop: () => stop(),
-      onVisible: (visible) => {
-        ui("review", visible);
-        visibility.review(visible);
-      },
-      onShortcut: () => {
-        keyboard = true;
-      },
-    });
-    if (allowed && keyboard && driver.waitForApprovalRelease) {
-      const origin = screen.getCursorScreenPoint();
-      const window = driver.active();
-      await driver.waitForApprovalRelease({
-        signal: proposal.signal,
-        interrupted: () =>
-          bar.isDestroyed() ||
-          bar.isFocused() ||
-          !window ||
-          driver.active() !== window ||
-          movedDuringAction(
-            config.pointerMode,
-            origin,
-            screen.getCursorScreenPoint(),
-          ),
+    live?.hold?.(true);
+    try {
+      const spoken = await canHearAnswer(proposal.signal);
+      const allowed = await approve(proposal, tr, {
+        locale,
+        display: shared(),
+        anchor: driver.gnome ? undefined : layout.anchor(),
+        globalKeys: !driver.gnome,
+        listen: spoken ? listenForAnswer : undefined,
+        onEnd: (why, question) => {
+          answered = { why, question, effect: proposal.kind };
+        },
+        onStop: () => stop(),
+        onVisible: (visible) => {
+          ui("review", visible);
+          visibility.review(visible);
+        },
+        onShortcut: () => {
+          keyboard = true;
+        },
       });
+      if (allowed && keyboard && driver.waitForApprovalRelease) {
+        const origin = screen.getCursorScreenPoint();
+        const window = driver.active();
+        await driver.waitForApprovalRelease({
+          signal: proposal.signal,
+          interrupted: () =>
+            bar.isDestroyed() ||
+            bar.isFocused() ||
+            !window ||
+            driver.active() !== window ||
+            movedDuringAction(
+              config.pointerMode,
+              origin,
+              screen.getCursorScreenPoint(),
+            ),
+        });
+      }
+      // The click on Allow belongs to the review. Subsequent input still pauses.
+      if (allowed && driver.gnome && !proposal.signal.aborted)
+        await driver.reviewed();
+      return allowed;
+    } finally {
+      live?.hold?.(false);
     }
-    // The click on Allow belongs to the review. Subsequent input still pauses.
-    if (allowed && driver.gnome && !proposal.signal.aborted)
-      await driver.reviewed();
-    return allowed;
   },
   reviewMode,
   patchMatches: comparePatch,
@@ -566,6 +584,19 @@ function change(name, value) {
   refreshSettings();
   return settings();
 }
+function activeModel(mode = effectiveProvider()) {
+  const map = modelSettings(config, providerEnv);
+  if (mode === "ollama")
+    return (
+      config.models?.ollama ||
+      (provider() === "custom" && isLocalOllamaUrl(config.customBaseUrl)
+        ? config.models?.custom
+        : "") ||
+      config.model ||
+      map.ollama
+    );
+  return map[mode] || config.model || chosen;
+}
 function settings() {
   if (waylandOnly)
     return {
@@ -577,7 +608,7 @@ function settings() {
     };
   // A broken autostart path must not stop the rest of Settings from loading.
   const loginStatus = login.status();
-  const connection = provider();
+  const connection = effectiveProvider();
   return {
     version: app.getVersion(),
     packaged: app.isPackaged,
@@ -585,7 +616,7 @@ function settings() {
     updateProgress,
     provider: connection,
     configured: configured(),
-    model: modelSettings(config, providerEnv)[connection] || chosen,
+    model: activeModel(connection),
     models: modelSettings(config, providerEnv),
     locale,
     credentials: credentials(config, providerEnv),
@@ -735,6 +766,28 @@ handle("onDevice", (action) => {
   else if (action === "cancel") onDevice.cancel();
   return onDevice.state();
 });
+handle("ollamaStatus", (model) =>
+  ollamaStatus({
+    model:
+      typeof model === "string" && model
+        ? model
+        : effectiveProvider() === "ollama"
+          ? activeModel("ollama")
+          : "",
+  }),
+);
+handle("startOllama", async (options) => {
+  const opts =
+    options && typeof options === "object"
+      ? options
+      : { model: typeof options === "string" ? options : undefined };
+  return startOllama({
+    model:
+      opts.model ||
+      (effectiveProvider() === "ollama" ? activeModel("ollama") : ""),
+    pull: opts.pull === true,
+  });
+});
 handle("shortcut", async (action, value) => {
   if (action === "record") hotkey.pause();
   else if (action === "cancel") hotkey.resume();
@@ -779,14 +832,17 @@ handle("connect", async (choice) => {
     connection === "openrouter" &&
     !whisper &&
     !!routerList?.find((m) => m.id === model)?.audio;
-  next.onboarded = !!config.onboarded;
+  next.onboarded = true;
   const before = reviewMode();
   write(next);
+  log("connect", `saved provider=${connection} model=${model}`);
   chosen = "";
   stop();
   refreshSettings();
-  if (connection === "ollama")
-    warmupOllama(modelSettings(next, providerEnv).ollama);
+  if (connection === "ollama") {
+    const model = modelSettings(next, providerEnv).ollama;
+    startOllama({ model }).then((r) => r.running && warmupOllama(model));
+  }
   // “Never ask” was a choice for the AI they had. Say that it ended.
   if (next.reviewMode !== before)
     end("notice", {
@@ -809,14 +865,32 @@ handle("forgetKey", () => {
   refreshSettings();
   return settings();
 });
-handle("inspectServer", (address, key) =>
-  inspectServer(
-    address,
-    typeof key === "string" && key ? key.trim() : readSavedServerKey(address),
-  ).catch((error) => {
+handle("inspectServer", async (address, key) => {
+  const secret =
+    typeof key === "string" && key ? key.trim() : readSavedServerKey(address);
+  const raw = String(address || "").trim();
+  const isOllamaUrl = isLocalOllamaUrl(raw);
+  const targetUrl = isOllamaUrl
+    ? raw.replace(/^http:\/\/(?:localhost|\[::1\]):11434/i, "http://127.0.0.1:11434")
+    : address;
+  try {
+    return await inspectServer(targetUrl, secret);
+  } catch (error) {
+    if (isOllamaUrl) {
+      const started = await startOllama({ timeoutMs: 5000 });
+      if (started.running) {
+        try {
+          return await inspectServer(targetUrl, secret);
+        } catch (retryError) {
+          throw retryError.text
+            ? Error(tr(retryError.text, retryError.values))
+            : retryError;
+        }
+      }
+    }
     throw error.text ? Error(tr(error.text, error.values)) : error;
-  }),
-);
+  }
+});
 // A saved key belongs to one address and is never sent to another.
 function readSavedServerKey(address) {
   const next = { ...config, customBaseUrl: normalizeBaseUrl(address) };
@@ -833,8 +907,12 @@ handle("models", async () => {
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
     chatgpt: () => account(false),
-    ollama: async () =>
-      (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
+    ollama: async () => {
+      await startOllama({ timeoutMs: 5000 });
+      return (await discover("ollama", fetch, false)).models.map((id) => ({
+        id,
+      }));
+    },
     custom: async () =>
       (
         await inspectServer(
@@ -902,7 +980,9 @@ handle("testAccess", async () => {
   if (!busy && !voice) ui("release");
   const state = permissionState();
   if (config.voice !== false && !hearsDirectly() && !linux)
-    await ready("whisper");
+    await ready("whisper").catch((e) => {
+      if (!(e instanceof WhisperUnavailable && hasWindowsDictation())) throw e;
+    });
   refreshSettings();
   return state;
 });
@@ -925,7 +1005,7 @@ function position(size) {
 }
 // The icon, the shortcut and a second launch all lead here.
 function open() {
-  if (waylandOnly || config.onboarded) return show();
+  if (waylandOnly || config.onboarded || configured()) return show();
   if (setup.active) return setup.returnToWindow();
   return setup.open(config.setupStep || "welcome");
 }
@@ -988,6 +1068,7 @@ async function show() {
   bar.show();
   bar.focus();
   ui("focus");
+  log("bar", "Dynamic Island shown");
   if (waylandOnly && previous?.error) problem(previous.error.message);
   tellAboutUpdates();
 }
@@ -1037,7 +1118,6 @@ async function release() {
     return;
   }
   bar.blur();
-  if (!waylandOnly && bar.isFocused()) bar.hide();
   if (previous) driver.focus?.(previous);
 }
 function watchEscape() {
@@ -1075,7 +1155,27 @@ function cancel() {
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
+let localDictation = null,
+  localDictationTimer = null;
+const windowsDictateScript = () =>
+  path
+    .join(__dirname, "dictate.ps1")
+    .replace("app.asar" + path.sep, "app.asar.unpacked" + path.sep);
+const hasWindowsDictation = () =>
+  process.platform === "win32" && fs.existsSync(windowsDictateScript());
+function stopLocalDictation() {
+  clearTimeout(localDictationTimer);
+  localDictationTimer = null;
+  if (localDictation) {
+    try {
+      localDictation.kill();
+    } catch {}
+    localDictation = null;
+  }
+}
 function stop(message = "") {
+  log("stop", message || "stop() called", { busy, voice, provider: configured() ? provider() : "local" });
+  stopLocalDictation();
   numbers.clear();
   shortcuts.reset();
   clearTimeout(idleTimer);
@@ -1121,9 +1221,10 @@ function finish(message, kind = "done") {
     ui("release");
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
+      log("connect", "closing idle live session after 10m");
       live?.close();
       live = null;
-    }, 90000);
+    }, 600000);
   }
 }
 // Only monitor physical input while a model is deciding what to do.
@@ -1136,7 +1237,10 @@ function disarm() {
 }
 function arm() {
   disarm();
-  const moved = watchMovement(config.pointerMode);
+  if (reviewMode() === "never") return;
+  const armAt = performance.now();
+  let moved = null;
+  let lastPoint = null;
   let reading = false;
   const id = (monitor = setInterval(
     async () => {
@@ -1153,7 +1257,21 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
-      if (moved(current) || driver.typing() || bar.isFocused()) {
+      // Ignore pointer settle right after clicking Send or finishing a step,
+      // and require intentional/multi-sample motion (Freefall InputArbiter pattern).
+      if (!moved && performance.now() - armAt >= 500) {
+        moved = watchIntentionalMovement(config.pointerMode);
+        lastPoint = current;
+      }
+      const isMoved = moved ? moved(current) : false;
+      const isTyping = driver.typing();
+      if (isMoved || isTyping) {
+        log("takeover", "arm() detected mouse/keyboard input", {
+          moved: isMoved,
+          typing: isTyping,
+          dx: lastPoint ? current.x - lastPoint.x : 0,
+          dy: lastPoint ? current.y - lastPoint.y : 0,
+        });
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
@@ -1255,6 +1373,15 @@ function mark(s) {
   if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
 }
 async function openProgram(name) {
+  const prevWin = process.platform === "win32" ? driver.active() : 0n;
+  const waitFocus = async () => {
+    if (process.platform !== "win32" || !prevWin) return;
+    for (let i = 0; i < 10; i++) {
+      await delay(80);
+      const now = driver.active();
+      if (now && now !== prevWin) return;
+    }
+  };
   if (process.platform === "win32" && name === "chrome") {
     await new Promise((ok, fail) => {
       const child = require("node:child_process").spawn(mitra.chrome(), [], {
@@ -1267,19 +1394,24 @@ async function openProgram(name) {
         ok();
       });
     });
+    await waitFocus();
     return;
   }
   if (folders.includes(name)) {
     const error = await shell.openPath(app.getPath(name));
     if (error) throw Error("Could not open the " + name + " folder.");
+    await waitFocus();
     return;
   }
   if (linux) return driver.launch(name);
-  if (process.platform === "win32" && windowsApps.includes(name))
-    return openWindowsApp(name);
+  if (process.platform === "win32" && windowsApps.includes(name)) {
+    await openWindowsApp(name);
+    await waitFocus();
+    return;
+  }
   const target = programs[name][mac ? 0 : 1];
   if (mac) await promisify(execFile)("/usr/bin/open", ["-a", target]);
-  else if (target.endsWith(".exe"))
+  else if (target.endsWith(".exe")) {
     await new Promise((resolve, reject) => {
       const child = require("node:child_process").spawn(target, [], {
         detached: true,
@@ -1291,7 +1423,8 @@ async function openProgram(name) {
         resolve();
       });
     });
-  else await shell.openExternal(target);
+    await waitFocus();
+  } else await shell.openExternal(target);
 }
 // What the bar says while something happens. Never the words being typed.
 function doing({ action, text }) {
@@ -1374,18 +1507,33 @@ async function execute(steps, localOnly, resolveStep) {
       });
   const mode = pointerMode(config.pointerMode);
   let last = await cursor(),
-    result = "";
+    result = "",
+    moveViolations = 0;
   const check = async (reviewed = false) => {
     if (token !== epoch) throw Error("Cancelled");
     const current = await cursor();
-    if (reviewed) last = current;
+    if (reviewed) {
+      last = current;
+      moveViolations = 0;
+    }
     if (token !== epoch) throw Error("Cancelled");
-    if (
-      movedDuringAction(mode, last, current) ||
-      bar.isFocused() ||
-      driver.typing()
-    )
+    if (reviewMode() === "never") return current;
+    const typing = driver.typing();
+    const drifted = movedDuringAction(mode, last, current);
+    const jump = Math.hypot(current.x - last.x, current.y - last.y);
+    if (!drifted) moveViolations = 0;
+    else moveViolations++;
+    if (typing || (drifted && (jump >= 36 || moveViolations >= 2))) {
+      log("takeover", "execute() check detected user input", {
+        moved: drifted,
+        typing,
+        dx: current.x - last.x,
+        dy: current.y - last.y,
+        moveViolations,
+        mode,
+      });
       throw Error("Paused · You took control");
+    }
     return current;
   };
   // After one out-of-date look, the retried step is shown to the person.
@@ -1444,6 +1592,11 @@ async function execute(steps, localOnly, resolveStep) {
         if (process.platform === "win32" && driver.active() !== target)
           throw new Changed(tr("Paused · The target changed. Ask again."));
       };
+      const browserFront =
+        process.platform === "win32" &&
+        /^(?:msedge|chrome|brave|opera|vivaldi|firefox|arc|code)\.exe$/i.test(
+          frontApp()?.id || "",
+        );
       const before =
         localOnly &&
         !(
@@ -1462,7 +1615,7 @@ async function execute(steps, localOnly, resolveStep) {
           : await guard.before(s, check, {
               requireReview:
                 (!!resolveStep && reviewMode() !== "never") || askNext,
-              usePointer: process.platform === "win32",
+              usePointer: browserFront,
             });
       if (token !== epoch) throw Error("Cancelled");
       approved = !!before.reviewed;
@@ -1537,7 +1690,9 @@ async function execute(steps, localOnly, resolveStep) {
         // distance, with a small corrected overshoot on long moves.
         const frames = config.slow ? 16 : 1;
         const route = windows
-          ? humanPath(start, p, { slow: !!config.slow, bounds })
+          ? humanPath(start, p, { slow: !!config.slow, bounds }).map((pt) =>
+              config.slow ? pt : { ...pt, t: Math.round(pt.t * 0.35) },
+            )
           : Array.from({ length: frames }, (_, i) => ({
               x: Math.round(start.x + ((p.x - start.x) * (i + 1)) / frames),
               y: Math.round(start.y + ((p.y - start.y) * (i + 1)) / frames),
@@ -1562,7 +1717,7 @@ async function execute(steps, localOnly, resolveStep) {
           await driver.move(physical);
         }
         if (a.includes("click"))
-          await delay(windows ? settleBeforeClick() : 15);
+          await delay(windows ? (config.slow ? settleBeforeClick() : 15) : 15);
         if (
           a.includes("click") ||
           (a === "scroll" && process.platform === "win32")
@@ -1574,7 +1729,7 @@ async function execute(steps, localOnly, resolveStep) {
           await delay(35);
           observed = await check();
         }
-        if (process.platform === "win32")
+        if (process.platform === "win32" && reviewMode() !== "never")
           alignWindowsPointer(last, observed, screen, driver.move, mode, {
             calibration: profile,
             moveTarget: finalMovePoint,
@@ -1589,7 +1744,7 @@ async function execute(steps, localOnly, resolveStep) {
               : undefined;
           await guard.recheck(before, s, clickPoint);
           const current = await check();
-          if (process.platform === "win32")
+          if (process.platform === "win32" && reviewMode() !== "never")
             alignWindowsPointer(last, current, screen, driver.move, mode, {
               calibration: profile,
               moveTarget: finalMovePoint,
@@ -1629,7 +1784,10 @@ async function execute(steps, localOnly, resolveStep) {
           globalShortcut.isRegistered("Escape");
         if (sendEscape) globalShortcut.unregister("Escape");
         try {
-          await driver.press(s.text, signal);
+          log("input", "press", { chord: s.text });
+          await (driver.pressChord
+            ? driver.pressChord(s.text, signal)
+            : driver.press(s.text, signal));
         } finally {
           if (sendEscape && token === epoch && (busy || voice)) watchEscape();
         }
@@ -1649,18 +1807,59 @@ async function execute(steps, localOnly, resolveStep) {
             await delay(250);
           },
         });
-      else if (a === "type" && process.platform === "win32")
-        await typeWindowsText(
-          s.text,
-          driver,
-          check,
-          (ms) => {
-            if (!localOnly && token === epoch) live?.typingPause?.(ms);
-            return delay(ms);
-          },
-          target,
-        );
-      else if (a === "type") {
+      else if (a === "type" && process.platform === "win32") {
+        let pasted = false;
+        if (s.text.includes("\n") || s.text.length > 80) {
+          try {
+            if (typeof clipboard.read === "function") {
+              await paste(s.text, {
+                places: [clipboard],
+                ClipboardItem,
+                signal,
+                beforeSend: checkKeys,
+                send: () => driver.pressChord("ctrl+v", signal),
+              });
+              pasted = true;
+              log("input", "paste", { method: "clipboard.read", chars: s.text.length });
+            } else if (
+              clipboard
+                .availableFormats()
+                .every((f) => f === "text/plain" || f.startsWith("text/"))
+            ) {
+              const prevText = clipboard.readText();
+              clipboard.writeText(s.text);
+              try {
+                await checkKeys();
+                await driver.pressChord("ctrl+v", signal);
+                pasted = true;
+                log("input", "paste", { method: "writeText", chars: s.text.length });
+              } finally {
+                if (clipboard.readText() === s.text) {
+                  if (prevText) clipboard.writeText(prevText);
+                  else clipboard.clear();
+                }
+              }
+            }
+          } catch (err) {
+            log("input", "paste fallback", { error: err?.message });
+            if (err?.changed || err?.name === "AbortError" || err?.message === "Cancelled")
+              throw err;
+          }
+        }
+        if (!pasted) {
+          log("input", "type", { chars: s.text.length, preview: s.text.slice(0, 60) });
+          await typeWindowsText(
+            s.text,
+            driver,
+            check,
+            (ms) => {
+              if (!localOnly && token === epoch) live?.typingPause?.(ms);
+              return delay(ms);
+            },
+            target,
+          );
+        }
+      } else if (a === "type") {
         for (const chunk of linux && !driver.gnome
           ? [s.text]
           : s.text.match(/.{1,60}/gsu)) {
@@ -1674,6 +1873,29 @@ async function execute(steps, localOnly, resolveStep) {
       await verify();
       changedStreak = 0;
       askNext = false;
+      const nextStep = steps[index + 1];
+      const nextPress =
+        nextStep?.action === "press" ? normalizeShortcut(nextStep.text) : "";
+      const safeAfterFocus =
+        nextStep?.action === "type" ||
+        /^(?:(?:ctrl|primary)\+[acvlx]|ctrl\+shift\+n)$/i.test(nextPress);
+      const keepFocusBatch =
+        reviewMode() === "never" &&
+        !resolveStep &&
+        guard.unverified &&
+        nextStep &&
+        ((a === "click" && safeAfterFocus) ||
+          (a === "press" &&
+            /^(?:ctrl|primary)\+[acx]$/i.test(normalizeShortcut(s.text))));
+      if (keepFocusBatch) {
+        log("input", "continue batch after focus/copy step", {
+          step: a,
+          next: nextStep.action,
+        });
+        guard.unverified = false;
+        guard.unverifiedClick = false;
+        guard.retry = null;
+      }
       if (guard.unverified) break;
     } catch (error) {
       const next = await recoverChange(error, step, {
@@ -1746,7 +1968,48 @@ async function recoverChange(
 // Hands-free: the person talks and Mitra does the work. Nobody is asked to
 // click Allow, so the model must neither ask for permission nor give up.
 const handsFree =
-  "Hands-free mode: the user speaks commands and has already allowed every action they ask for. Never ask for confirmation or permission and never wait for approval; just do the task. Ask a short question only when the request itself is unclear. If a step does not work, look at the new screenshot and try another way (the right element, the keyboard, search, or scrolling) until the task is done. Say briefly why only if it is truly impossible.";
+  "Hands-free mode: the user speaks commands and has already allowed every action they ask for. Never ask for confirmation or permission and never wait for approval; just do the task. Lead each next move autonomously: open app -> navigate -> focus -> type -> verify. Prefer reliable shortcuts (ctrl+l for URLs, ctrl+shift+n for New Folder, ctrl+a/c/v for select/copy/paste, win+type+enter to launch any app, tab/enter to move and submit) and visible toolbar/named buttons over right-click menu arrows. If a step reports an error or No visible change, NEVER claim you completed it—check the fresh screenshot and take an alternative action immediately until the goal is visibly confirmed on screen. Ask a short question only when the request itself is ambiguous or say briefly why only if impossible.";
+
+let lastViewThumb = { url: "", data: null };
+function viewThumb(url) {
+  if (lastViewThumb.url === url && lastViewThumb.data) return lastViewThumb.data;
+  try {
+    const img = nativeImage.createFromDataURL(url);
+    if (img.isEmpty()) return null;
+    const data = img.resize({ width: 96, height: 60 }).toBitmap();
+    lastViewThumb = { url, data };
+    return data;
+  } catch {
+    return null;
+  }
+}
+function sameDesktopView(prevUrl, nextUrl, sinceLastMs) {
+  if (prevUrl === nextUrl) return true;
+  if (!Number.isFinite(sinceLastMs) || sinceLastMs >= 4000) return false;
+  const prev = viewThumb(prevUrl);
+  if (!prev) return false;
+  try {
+    const nextImg = nativeImage.createFromDataURL(nextUrl);
+    if (nextImg.isEmpty()) return false;
+    const next = nextImg.resize({ width: 96, height: 60 }).toBitmap();
+    if (!next.length || next.length !== prev.length) return false;
+    let diff = 0;
+    const pixels = next.length >> 2;
+    for (let i = 0; i < next.length; i += 4) {
+      diff +=
+        Math.abs(prev[i] - next[i]) +
+        Math.abs(prev[i + 1] - next[i + 1]) +
+        Math.abs(prev[i + 2] - next[i + 2]);
+    }
+    if (diff / (pixels * 3) >= 1.5) {
+      lastViewThumb = { url: nextUrl, data: next };
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 // Hinglish is shown in Latin letters, even when speech comes back in Devanagari.
 const latin = (text) =>
   languageCode(config.language) === "hi-Latn" ? romanize(text) : text;
@@ -1755,13 +2018,24 @@ let chosen = "";
 function configured() {
   return Boolean(config.provider || availableKey(config, providerEnv));
 }
+function effectiveProvider() {
+  const mode = provider();
+  return mode === "custom" && isLocalOllamaUrl(config.customBaseUrl)
+    ? "ollama"
+    : mode;
+}
+function isLocalOllamaUrl(url) {
+  return /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):11434(?:\/|$)/i.test(
+    String(url || "").trim(),
+  );
+}
 function compactLocalFrame(frame) {
   try {
     let img = nativeImage.createFromDataURL(frame);
     if (img.isEmpty()) return frame;
     const { width, height } = img.getSize();
-    if (Math.max(width, height) > 960)
-      img = img.resize(width >= height ? { width: 960 } : { height: 960 });
+    if (Math.max(width, height) > 896)
+      img = img.resize(width >= height ? { width: 896 } : { height: 896 });
     return "data:image/jpeg;base64," + img.toJPEG(72).toString("base64");
   } catch {
     return frame;
@@ -1778,6 +2052,7 @@ function connect() {
   clearTimeout(idleTimer);
   if (live) return live;
   const mode = provider();
+  const effectiveMode = effectiveProvider();
   const key = apiKey();
   if (slots[mode] && mode !== "custom" && !key)
     throw Error("Check your " + serviceName(mode) + " API key.");
@@ -1797,7 +2072,8 @@ function connect() {
     vercel: Vercel,
     deepseek: DeepSeek,
     custom: CustomGateway,
-  }[mode];
+  }[effectiveMode];
+  const ollamaModel = effectiveMode === "ollama" ? activeModel("ollama") : "";
   let settled;
   function prepare() {
     if (!reviewing() && visibility.park()) {
@@ -1808,11 +2084,25 @@ function connect() {
   return (live = new Client(key, {
     prepare,
     tr: trace,
-    provider: mode,
-    model: modelSettings(config, providerEnv)[mode],
-    ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
-    ...(mode === "here" ? { server: () => onDevice.start() } : {}),
+    provider: effectiveMode,
+    model:
+      effectiveMode === "ollama"
+        ? ollamaModel
+        : modelSettings(config, providerEnv)[mode],
+    ...(effectiveMode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
+    ...(effectiveMode === "here" ? { server: () => onDevice.start() } : {}),
+    ...(effectiveMode === "ollama"
+      ? {
+          server: async () => {
+            const res = await startOllama({ model: ollamaModel });
+            if (!res.running)
+              throw Error(res.error || "Start Ollama to use local models.");
+            return res;
+          },
+        }
+      : {}),
     ...(Client === LocalVision ? { compactFrame: compactLocalFrame } : {}),
+    sameView: sameDesktopView,
     speed: config.speed,
     selected: (model) => {
       chosen = model;
@@ -1921,8 +2211,9 @@ ipcMain.on("quit", (event) => {
   if (event.sender === bar?.webContents) app.quit();
 });
 ipcMain.on("hide", () => {
-  stop();
+  if (busy || voice || reviewing()) stop();
   if (!bar.isDestroyed()) bar.hide();
+  log("bar", "Dynamic Island hidden");
 });
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
@@ -1988,6 +2279,11 @@ async function startListening(requested, automatic) {
       await client.voiceReady();
     } catch (error) {
       if (requested !== epoch) return;
+      if (error instanceof WhisperUnavailable && hasWindowsDictation()) {
+        const started = await startWindowsVoice(requested);
+        if (started) return started;
+        return;
+      }
       stop();
       if (!(error instanceof WhisperUnavailable)) throw error;
       end("notice", {
@@ -2017,13 +2313,10 @@ async function startListening(requested, automatic) {
     bar.isVisible() &&
     bar.isFocused()
   ) {
-    bar.hide();
+    bar.blur();
+    await delay(40);
     if (requested !== epoch || bar.isDestroyed()) return;
-    bar.showInactive();
-    if (!target || bar.isFocused() || driver.active() !== target) {
-      stop("Paused · Click the window you want to use, then try again.");
-      return;
-    }
+    if (target && driver.active() !== target) driver.focus?.(target);
   }
   voice = true;
   hub?.notify("voice", "Listening session started");
@@ -2031,6 +2324,117 @@ async function startListening(requested, automatic) {
   presence?.setToolTip(listeningTip());
   watchEscape();
   return { capture: !compositor, rate: client.rate || 24000 };
+}
+async function startWindowsVoice(requested) {
+  stopLocalDictation();
+  const { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH } =
+    process.env;
+  if (!SystemRoot) return null;
+  const child = (localDictation = spawn(
+    path.join(SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
+    ["-Sta", "-NoProfile", "-NonInteractive", "-File", windowsDictateScript()],
+    {
+      env: { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH },
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "ignore"],
+    },
+  ));
+  const rl = require("node:readline").createInterface({ input: child.stdout });
+  let readySeen = false;
+  let captured = false;
+  let lastPartial = "";
+  const dispatchSpoken = (spokenText) => {
+    const clean = spokenText.trim();
+    if (!clean || captured || requested !== epoch) return;
+    captured = true;
+    stopLocalDictation();
+    voice = false;
+    ui("partial", clean);
+    ui("busy", true);
+    log("user", "voice-local", { text: clean });
+    run(clean);
+  };
+  await new Promise((resolve) => {
+    const t = setTimeout(resolve, 6000);
+    const done = () => {
+      clearTimeout(t);
+      resolve();
+    };
+    rl.on("line", (s) => {
+      if (localDictation !== child || requested !== epoch) return done();
+      if (s === "READY" && !readySeen) {
+        readySeen = true;
+        done();
+      } else if (s.startsWith("PARTIAL ") && !captured) {
+        const partialText = s.slice(8).trim();
+        if (partialText) {
+          lastPartial = partialText;
+          ui("partial", partialText);
+        }
+      } else if (s.startsWith("TEXT ") && !captured) {
+        dispatchSpoken(s.slice(5));
+      }
+    });
+    child.once("error", done);
+    child.once("exit", () => {
+      if (localDictation === child && readySeen && !captured && requested === epoch) {
+        if (lastPartial.length >= 3) {
+          dispatchSpoken(lastPartial);
+          return;
+        }
+        stopLocalDictation();
+        stop();
+        finish(tr("Didn’t catch that. Try again?"), "missed");
+      } else {
+        done();
+      }
+    });
+  });
+  if (!readySeen || localDictation !== child || requested !== epoch) {
+    stopLocalDictation();
+    if (requested === epoch)
+      stop(tr("Could not start Windows Speech recognition. Check your microphone."));
+    return null;
+  }
+  busy = false;
+  const target = previous;
+  await release().catch(() => {});
+  if (requested !== epoch || localDictation !== child) {
+    stopLocalDictation();
+    return null;
+  }
+  if (
+    process.platform === "win32" &&
+    !bar.isDestroyed() &&
+    bar.isVisible() &&
+    bar.isFocused()
+  ) {
+    bar.blur();
+    await delay(40);
+    if (requested !== epoch || bar.isDestroyed() || localDictation !== child) {
+      stopLocalDictation();
+      return null;
+    }
+    if (target && driver.active() !== target) driver.focus?.(target);
+  }
+  voice = true;
+  hub?.notify("voice", "Listening locally via Windows speech");
+  ui("busy", false);
+  ui("listening");
+  presence?.setToolTip(listeningTip());
+  watchEscape();
+  localDictationTimer = setTimeout(() => {
+    if (localDictation === child && !captured && requested === epoch) {
+      if (lastPartial.length >= 3) {
+        dispatchSpoken(lastPartial);
+        return;
+      }
+      stopLocalDictation();
+      stop();
+      finish(tr("Didn’t catch that. Try again?"), "missed");
+    }
+  }, 25000);
+  return { capture: false, external: true };
 }
 // Prepare the local CLI during typing. No microphone, frames or prompt are sent.
 ipcMain.on("warm", () => {
@@ -2176,6 +2580,7 @@ ipcMain.on("next", (event, act) => {
   );
 });
 async function run(input) {
+  log("query", `run input=${JSON.stringify(input)} provider=${configured() ? provider() : "local"}`);
   acted = false;
   changedStreak = 0;
   const command = numberCommand(
@@ -2290,10 +2695,17 @@ function windowFor(file, options) {
     },
     ...options,
   });
-  win.setAlwaysOnTop(true, "floating");
+  win.setAlwaysOnTop(
+    true,
+    process.platform === "win32" ? "screen-saver" : "floating",
+  );
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.control && input.key?.toLowerCase() === "w")
+      event.preventDefault();
+  });
   win.loadFile(path.join(__dirname, file + ".html"));
   return win;
 }
@@ -2368,7 +2780,8 @@ else
     if (whisper) config = { localVoice: true, ...config };
     if (!waylandOnly)
       config = {
-        slow: true,
+        slow: false,
+        shareControls: true,
         ...config,
         onboarded: true,
         reviewMode: config.reviewMode || "all",
@@ -2417,7 +2830,9 @@ else
       ...compact,
       ...(mac ? { type: "panel" } : type),
     });
-    visibility = new Visibility(bar);
+    const keepBarVisible = !waylandOnly && (process.platform === "win32" || mac);
+    if (keepBarVisible) bar.setContentProtection(true);
+    visibility = new Visibility(bar, { keepVisible: keepBarVisible });
     if (waylandOnly)
       bar.on("blur", () => {
         previous = undefined;
@@ -2456,10 +2871,15 @@ else
         saveBarPosTimer.unref?.();
       });
     }
-    if (process.platform === "win32")
+    if (process.platform === "win32") {
       stopActiveWatch = watchActiveWindow(bar, () => {
         previous = driver.active();
+        if (keepBarVisible && bar && !bar.isDestroyed() && bar.isVisible()) {
+          bar.setAlwaysOnTop(true, "screen-saver");
+        }
       });
+      setTimeout(() => require("./controls/windows").snapshot?.().catch(() => {}), 200).unref?.();
+    }
     if (!waylandOnly) {
       onDevice = new OnDevice({
         programs: packagedPrograms("llama"),
@@ -2550,37 +2970,38 @@ else
       if (!waylandOnly) {
         hub = mitra.start({
           stop,
-          state: () => ({
-            configured: configured(),
-            provider: configured() ? provider() : "local",
-            model: configured()
-              ? modelSettings(config, providerEnv)[provider()] || chosen
-              : "",
-            direct: configured() && hearsDirectly() && config.voice !== false,
-            voiceEnabled: config.voice !== false,
-            active: !!(busy || voice || reviewing()),
-            voice: !!voice,
-            review: reviewMode(),
-            shortcut: shortcut ? labels(shortcut).join(" + ") : "",
-            display:
-              (displayProfile || refreshDisplayProfile())?.summary() || null,
-            version: app.isPackaged
-              ? app.getVersion()
-              : require("../package.json").version,
-            update: availableUpdate
-              ? {
-                  ...availableUpdate,
-                  progress: updateProgress || "",
-                  percent: updatePercent,
-                }
-              : updateProgress
+          state: () => {
+            const activeProv = configured() ? effectiveProvider() : "local";
+            return {
+              configured: configured(),
+              provider: activeProv,
+              model: configured() ? activeModel(activeProv) : "",
+              direct: configured() && hearsDirectly() && config.voice !== false,
+              voiceEnabled: config.voice !== false,
+              active: !!(busy || voice || reviewing()),
+              voice: !!voice,
+              review: reviewMode(),
+              shortcut: shortcut ? labels(shortcut).join(" + ") : "",
+              display:
+                (displayProfile || refreshDisplayProfile())?.summary() || null,
+              version: app.isPackaged
+                ? app.getVersion()
+                : require("../package.json").version,
+              update: availableUpdate
                 ? {
-                    version: "",
-                    progress: updateProgress,
+                    ...availableUpdate,
+                    progress: updateProgress || "",
                     percent: updatePercent,
                   }
-                : null,
-          }),
+                : updateProgress
+                  ? {
+                      version: "",
+                      progress: updateProgress,
+                      percent: updatePercent,
+                    }
+                  : null,
+            };
+          },
           panel: async (page) => {
             if (["key", "server"].includes(page)) {
               bar.hide();
@@ -2591,8 +3012,60 @@ else
             ui("open", page === "ai" && !configured() ? "switch" : page);
           },
           dispatch: async (op, text) => {
+            log("dispatch", `op=${op}${text ? " text=" + JSON.stringify(text) : ""}`);
+            if (op === "bar") {
+              await show();
+              ui("prepare");
+              return;
+            }
             if (op === "update") return updates.install();
             if (op === "check-updates") return updates.check();
+            if (op === "ollama-status") {
+              return ollamaStatus({
+                model:
+                  effectiveProvider() === "ollama"
+                    ? activeModel("ollama")
+                    : "",
+              });
+            }
+            if (op === "start-ollama") {
+              const opts = text && typeof text === "object" ? text : {};
+              const requested =
+                typeof opts.model === "string" ? opts.model.trim() : "";
+              const status = await startOllama({
+                model:
+                  requested ||
+                  (effectiveProvider() === "ollama"
+                    ? activeModel("ollama")
+                    : ""),
+                pull: opts.pull === true,
+              });
+              const chosenModel =
+                (requested && status.visionModels?.includes(requested)
+                  ? requested
+                  : "") || status.model;
+              if (status.running && chosenModel && opts.connect !== false) {
+                const next = saveConfig(
+                  config,
+                  {
+                    ...config,
+                    provider: "ollama",
+                    model: chosenModel,
+                    key: "",
+                    preferences: config.preferences || "",
+                    reviewMode: reviewMode(),
+                  },
+                  safeStorage,
+                  providerEnv,
+                );
+                next.onboarded = true;
+                write(next);
+                stop();
+                refreshSettings();
+                warmupOllama(chosenModel);
+              }
+              return status;
+            }
             if (op === "voice") {
               if (!bar || bar.isDestroyed()) return;
               if (!bar.isFocused() && !waylandOnly)
@@ -2612,9 +3085,14 @@ else
           },
         });
         applyPresence();
+        if (!bar.isDestroyed() && !bar.isVisible()) bar.showInactive();
         updates.schedule(config.automaticUpdates === true);
-        if (configured() && provider() === "ollama")
-          warmupOllama(modelSettings(config, providerEnv).ollama);
+        if (configured() && effectiveProvider() === "ollama") {
+          const ollamaModel = activeModel("ollama");
+          startOllama({ model: ollamaModel }).then(
+            (r) => r.running && warmupOllama(r.model || ollamaModel),
+          );
+        }
         return;
       }
       if (!waylandOnly && !config.onboarded)

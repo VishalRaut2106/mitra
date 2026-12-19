@@ -4,6 +4,9 @@ const {
   studioModel,
   verifyOllama,
   discover,
+  ollamaBinary,
+  ollamaStatus,
+  startOllama,
   transcribe,
 } = require("../app/local-services");
 
@@ -120,4 +123,123 @@ test("transcribe keeps the original error when the caller cancelled", async () =
     ),
     (error) => error === timedOut,
   );
+});
+
+test("Hinglish transcription uses auto language detection without Devanagari bias", async () => {
+  let sentBody = null;
+  await transcribe(
+    wav,
+    async (_url, init) => {
+      sentBody = init.body;
+      return ok({ text: "notepad kholo" });
+    },
+    new AbortController().signal,
+    "hi-Latn",
+  ).catch(() => {});
+  assert.ok(sentBody instanceof FormData);
+  assert.equal(sentBody.get("language"), "auto");
+  assert.equal(sentBody.get("prompt"), null);
+});
+
+test("startOllama spawns ollama serve when stopped and detects installed models cleanly", async () => {
+  assert.equal(
+    ollamaBinary({
+      platform: "win32",
+      env: { LOCALAPPDATA: "C:\\Users\\test\\AppData\\Local" },
+      existsSync: (p) => p.endsWith("Ollama\\ollama.exe"),
+    }),
+    "C:\\Users\\test\\AppData\\Local\\Programs\\Ollama\\ollama.exe",
+  );
+
+  let polls = 0;
+  let spawned = null;
+  let unrefed = false;
+  const started = await startOllama({
+    model: "qwen3-vl:2b-instruct",
+    request: async () => {
+      polls += 1;
+      if (polls === 1) throw Error("ECONNREFUSED");
+      return ok({ models: [{ name: "qwen3-vl:2b-instruct" }] });
+    },
+    spawnFn: (bin, args, opts) => {
+      spawned = { bin, args, opts };
+      return {
+        on: () => {},
+        unref: () => {
+          unrefed = true;
+        },
+      };
+    },
+    delay: async () => {},
+  });
+  assert.equal(started.running, true);
+  assert.equal(started.started, true);
+  assert.equal(started.hasModel, true);
+  assert.equal(started.model, "qwen3-vl:2b-instruct");
+  assert.equal(started.url, "http://127.0.0.1:11434/v1");
+  assert.deepEqual(spawned.args, ["serve"]);
+  assert.equal(spawned.opts.detached, process.platform !== "win32");
+  assert.equal(spawned.opts.windowsHide, true);
+  assert.equal(spawned.opts.shell, false);
+  assert.equal(unrefed, true);
+
+  const missing = await startOllama({
+    request: async () => {
+      throw Error("ECONNREFUSED");
+    },
+    spawnFn: () => {
+      const listeners = {};
+      queueMicrotask(() => listeners.error?.({ code: "ENOENT" }));
+      return {
+        on: (ev, fn) => {
+          listeners[ev] = fn;
+        },
+        unref: () => {},
+      };
+    },
+    delay: async () => {},
+    timeoutMs: 500,
+  });
+  assert.equal(missing.running, false);
+  assert.equal(missing.installed, false);
+  assert.match(missing.error, /not installed/);
+
+  const already = await ollamaStatus({
+    request: async (url, opts) => {
+      if (url.endsWith("/api/tags")) {
+        return ok({
+          models: [
+            { name: "llama3.2:latest" },
+            { name: "gemma3:4b" },
+            { name: "llama3.2-vision:11b" },
+          ],
+        });
+      }
+      const body = JSON.parse(opts.body);
+      return ok({
+        capabilities:
+          body.model === "llama3.2:latest"
+            ? ["completion"]
+            : ["completion", "vision"],
+      });
+    },
+  });
+  assert.equal(already.running, true);
+  assert.deepEqual(already.visionModels, ["gemma3:4b", "llama3.2-vision:11b"]);
+  assert.equal(already.model, "gemma3:4b");
+  assert.equal(already.hasModel, true);
+
+  const selected = await ollamaStatus({
+    model: "llama3.2-vision:11b",
+    request: async (url, opts) => {
+      if (url.endsWith("/api/tags")) {
+        return ok({
+          models: [{ name: "gemma3:4b" }, { name: "llama3.2-vision:11b" }],
+        });
+      }
+      return ok({ capabilities: ["completion", "vision"] });
+    },
+  });
+  assert.equal(selected.model, "llama3.2-vision:11b");
+  assert.equal(selected.hasModel, true);
 });

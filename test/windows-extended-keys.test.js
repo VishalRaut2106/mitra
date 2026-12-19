@@ -23,27 +23,35 @@ require.cache[koffi] = {
 };
 const driver = require("../app/native");
 const events = () =>
-  sent
-    .splice(0)
-    .map((b) => ({ vk: b.readUInt16LE(8), flags: b.readUInt32LE(12) }));
+  sent.splice(0).map((b) => ({
+    vk: b.readUInt16LE(8),
+    flags: b.readUInt32LE(12),
+    tag: process.arch === "x64" ? b.readBigUInt64LE(24) : BigInt(b.readUInt32LE(20)),
+  }));
 
 test("Windows marks navigation keys as extended so Shift survives Num Lock", () => {
   driver.press("shift+home");
-  assert.deepEqual(events(), [
-    { vk: 16, flags: 0 },
-    { vk: 36, flags: 1 },
-    { vk: 36, flags: 3 },
-    { vk: 16, flags: 2 },
-  ]);
+  assert.deepEqual(
+    events().map(({ vk, flags }) => ({ vk, flags })),
+    [
+      { vk: 16, flags: 0 },
+      { vk: 36, flags: 1 },
+      { vk: 36, flags: 3 },
+      { vk: 16, flags: 2 },
+    ],
+  );
   driver.press("ctrl+shift+left");
-  assert.deepEqual(events(), [
-    { vk: 17, flags: 0 },
-    { vk: 16, flags: 0 },
-    { vk: 37, flags: 1 },
-    { vk: 37, flags: 3 },
-    { vk: 16, flags: 2 },
-    { vk: 17, flags: 2 },
-  ]);
+  assert.deepEqual(
+    events().map(({ vk, flags }) => ({ vk, flags })),
+    [
+      { vk: 17, flags: 0 },
+      { vk: 16, flags: 0 },
+      { vk: 37, flags: 1 },
+      { vk: 37, flags: 3 },
+      { vk: 16, flags: 2 },
+      { vk: 17, flags: 2 },
+    ],
+  );
   const navigation = {
     pageup: 33,
     pagedown: 34,
@@ -57,10 +65,13 @@ test("Windows marks navigation keys as extended so Shift survives Num Lock", () 
   };
   for (const [name, vk] of Object.entries(navigation)) {
     driver.press(name);
-    assert.deepEqual(events(), [
-      { vk, flags: 1 },
-      { vk, flags: 3 },
-    ]);
+    assert.deepEqual(
+      events().map(({ vk, flags }) => ({ vk, flags })),
+      [
+        { vk, flags: 1 },
+        { vk, flags: 3 },
+      ],
+    );
   }
   // Main keyboard keys and typed text keep their existing flags.
   for (const [name, vk] of [
@@ -68,12 +79,30 @@ test("Windows marks navigation keys as extended so Shift survives Num Lock", () 
     ["a", 65],
   ]) {
     driver.press(name);
-    assert.deepEqual(events(), [
-      { vk, flags: 0 },
-      { vk, flags: 2 },
-    ]);
+    assert.deepEqual(
+      events().map(({ vk, flags }) => ({ vk, flags })),
+      [
+        { vk, flags: 0 },
+        { vk, flags: 2 },
+      ],
+    );
   }
   driver.type("!%&'(");
-  for (const { vk, flags } of events())
+  for (const { vk, flags, tag } of events()) {
     assert.ok(vk === 0 && (flags === 4 || flags === 6));
+    assert.equal(tag, 0x05c7d1fen);
+  }
+});
+
+test("Windows pressChord sends ordered modifier holds for reliable copy and paste", async () => {
+  await driver.pressChord("ctrl+c");
+  assert.deepEqual(
+    events().map(({ vk, flags, tag }) => ({ vk, flags, tag })),
+    [
+      { vk: 17, flags: 0, tag: 0x05c7d1fen },
+      { vk: 67, flags: 0, tag: 0x05c7d1fen },
+      { vk: 67, flags: 2, tag: 0x05c7d1fen },
+      { vk: 17, flags: 2, tag: 0x05c7d1fen },
+    ],
+  );
 });

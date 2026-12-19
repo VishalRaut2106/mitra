@@ -42,6 +42,31 @@ function watchMovement(mode) {
   };
 }
 
+// Freefall-style multi-sample takeover filter: ignores single small cursor
+// jitter spikes (e.g. touchpad palm brush / DPI snap), tripping immediately on
+// large deliberate jumps or once `required` movement samples land within `windowMs`.
+function watchIntentionalMovement(
+  mode,
+  { windowMs = 250, required = 3, instantJump = 48 } = {},
+) {
+  const limit = Math.max(6, limits[pointerMode(mode)]);
+  let anchor = null;
+  let moves = [];
+  return (point, now = performance.now()) => {
+    if (!anchor) {
+      anchor = point;
+      return false;
+    }
+    const offset = distance(anchor, point);
+    if (offset >= instantJump) return true;
+    if (offset <= limit) return false;
+    moves = moves.filter((t) => now - t <= windowMs);
+    moves.push(now);
+    if (moves.length >= required) return true;
+    return false;
+  };
+}
+
 // Windows sends a click wherever the cursor is. Use the user's tolerance to
 // decide whether to retry a drifting pointer, never to accept a nearby click.
 function alignWindowsPointer(
@@ -163,6 +188,7 @@ module.exports = {
   pointerMode,
   movedDuringAction,
   watchMovement,
+  watchIntentionalMovement,
   alignWindowsPointer,
   windowsTyping,
   typeWindowsText,

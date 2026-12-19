@@ -1,4 +1,5 @@
 const { setTimeout: wait } = require("node:timers/promises");
+const { log } = require("../log");
 const {
   controlMap,
   hints,
@@ -6,6 +7,7 @@ const {
   pointTarget,
   findLabel,
   aim,
+  nameScore,
 } = require("./map");
 const { cost, needsHand } = require("./cost");
 
@@ -17,6 +19,96 @@ const changed =
   "The screen changed. Check the result in the new image before continuing.";
 const safeKey =
   /^(?:tab|shift\+tab|escape|left|right|up|down|home|end|pageup|pagedown|primary\+[lfta=\-1-9]|ctrl\+(?:shift\+)?tab)$/i;
+
+function tokensOf(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function fuzzyOcrScore(phrase, target) {
+  const exact = nameScore(phrase, target);
+  if (exact) return exact;
+  const pTokens = tokensOf(phrase);
+  const tTokens = tokensOf(target);
+  if (tTokens.length < 2 || pTokens.length < 2) return 0;
+  let matched = 0,
+    cursor = 0;
+  for (const tok of tTokens) {
+    const idx = pTokens.indexOf(tok, cursor);
+    if (idx !== -1) {
+      matched++;
+      cursor = idx + 1;
+    }
+  }
+  const ratio = matched / Math.max(tTokens.length, pTokens.length);
+  return ratio >= 0.7 ? 1 : 0;
+}
+
+const containerTarget =
+  /^(?:code|document|page|screen|window|desktop|canvas|body)$|\b(?:code\s*editor|text\s*area|editor(?:\s*(?:area|pane))?|input\s*box|section|notepad)\b/i;
+
+function matchOcr(ocr, target, nearX, nearY) {
+  if (!ocr?.words?.length || !ocr.width || !ocr.height || !target) return null;
+  const isContainer = containerTarget.test(String(target).trim());
+  const lines = [];
+  let current = [];
+  for (const word of ocr.words) {
+    current.push(word);
+    if (word.flags & 2) {
+      lines.push(current);
+      current = [];
+    }
+  }
+  if (current.length) lines.push(current);
+  const hits = [];
+  for (const line of lines) {
+    for (let i = 0; i < line.length; i++) {
+      for (let len = 1; len <= 10 && i + len <= line.length; len++) {
+        const slice = line.slice(i, i + len);
+        if (slice.some((w) => !w.text || (w.confidence ?? 1) < 0.65)) continue;
+        const phrase = slice.map((w) => w.text).join(" ");
+        const score = fuzzyOcrScore(phrase, target);
+        if (!score) continue;
+        const rects = slice.map((w) => w.rect).filter(Boolean);
+        if (!rects.length) continue;
+        const left = Math.min(...rects.map((r) => r.left));
+        const right = Math.max(...rects.map((r) => r.right));
+        const top = Math.min(...rects.map((r) => r.top));
+        const bottom = Math.max(...rects.map((r) => r.bottom));
+        const x = Math.max(
+          0,
+          Math.min(1000, Math.round(((left + right) / 2 / ocr.width) * 1000)),
+        );
+        const y = Math.max(
+          0,
+          Math.min(1000, Math.round(((top + bottom) / 2 / ocr.height) * 1000)),
+        );
+        hits.push({ score, x, y, dist: Math.hypot(x - nearX, y - nearY) });
+      }
+    }
+  }
+  if (!hits.length) return null;
+  const bestScore = Math.max(...hits.map((h) => h.score));
+  const best = hits.filter((h) => h.score === bestScore);
+  if (best.length === 1) {
+    if (isContainer && best[0].dist > 45) return null;
+    if (bestScore === 1 && best[0].dist > 260) return null;
+    return { x: best[0].x, y: best[0].y };
+  }
+  best.sort((a, b) => a.dist - b.dist);
+  if (isContainer && best[0].dist > 45) return null;
+  if (
+    best[0].dist <= 280 &&
+    (best[0].dist <= 90 || best[0].dist < 0.8 * best[1].dist)
+  ) {
+    return { x: best[0].x, y: best[0].y };
+  }
+  return null;
+}
 
 // A model cannot grant itself permission with a "confirmed" flag or a reply.
 // Unknown targets get the same review as explicitly sensitive ones.
@@ -80,6 +172,7 @@ class Guard {
     access,
     bounds,
     read,
+    readWords = null,
     approve,
     patchMatches,
     showLabel,
@@ -91,6 +184,7 @@ class Guard {
       access,
       bounds,
       read,
+      readWords,
       approve,
       patchMatches,
       showLabel,
@@ -217,9 +311,9 @@ class Guard {
     const controls = await current.map;
     return this.observation === current ? hints(controls) : "";
   }
-  // Put a model's click on the control it named, or on the middle of the
-  // control it already hit. Uses the same local accessibility read as the
-  // review, so nothing more leaves the computer.
+  // Put a model's click on the control it named, or via local OCR text
+  // matching if UIA missed it, or on the middle of the control it already hit.
+  // Uses local inspection only, so nothing more leaves the computer.
   async aim(step) {
     const { signal, observation } = this;
     if (
@@ -231,15 +325,42 @@ class Guard {
       return step;
     const bounds = this.bounds();
     if (!bounds) return step;
-    let items;
+    let items = null;
     try {
       items = await (observation.map ??= this.map());
     } catch {
-      return step;
+      items = null;
     }
     signal.throwIfAborted();
-    const found = aim(items, step, bounds);
-    if (!found) return step;
+    const found = items ? aim(items, step, bounds) : null;
+    if (found?.named) {
+      log("aim", "uia snap", { target: step.target, from: [step.x, step.y], to: [found.x, found.y] });
+      return { ...step, x: found.x, y: found.y };
+    }
+    if (step.target && this.readWords && observation.frame) {
+      const rois = (observation.rois ??= new Map());
+      const roiKey = `${Math.round(step.x / 100)},${Math.round(step.y / 100)}`;
+      let ocrPromise = rois.get(roiKey);
+      if (!ocrPromise) {
+        ocrPromise = this.readWords(observation.frame, signal, {
+          x: step.x,
+          y: step.y,
+        }).catch(() => null);
+        rois.set(roiKey, ocrPromise);
+      }
+      const ocr = await ocrPromise;
+      signal.throwIfAborted();
+      const ocrHit = matchOcr(ocr, step.target, step.x, step.y);
+      if (ocrHit) {
+        log("aim", "ocr snap", { target: step.target, from: [step.x, step.y], to: [ocrHit.x, ocrHit.y] });
+        return { ...step, x: ocrHit.x, y: ocrHit.y };
+      }
+    }
+    if (!found) {
+      if (step.target) log("aim", "miss", { target: step.target, raw: [step.x, step.y], uiaCount: items?.length || 0 });
+      return step;
+    }
+    log("aim", "uia box", { target: step.target, from: [step.x, step.y], to: [found.x, found.y] });
     return { ...step, x: found.x, y: found.y };
   }
   takeFrame() {
@@ -319,7 +440,11 @@ class Guard {
     {
       const now = await this.read();
       signal.throwIfAborted();
-      if (!this.patchMatches(frame, now, step)) {
+      if (!now) stale(reviewed);
+      if (
+        (reviewed || click || this.reviewMode() !== "never") &&
+        !this.patchMatches(frame, now, step)
+      ) {
         // What the person approved must be what is clicked. Otherwise the
         // page simply moved on since the model looked: find the control it
         // named on the current screen instead of giving up.
@@ -439,7 +564,7 @@ class Guard {
       return frame;
     };
     const local =
-      step.action.includes("click") &&
+      (step.action === "click" || step.action === "double_click") &&
       Number.isFinite(step.x) &&
       Number.isFinite(step.y);
     const unchanged = (frame) =>
@@ -448,7 +573,7 @@ class Guard {
     let frame = await next();
     let same = unchanged(frame);
     if (same) {
-      await this.delay(120);
+      await this.delay(240);
       frame = await next();
       same = unchanged(frame);
     }

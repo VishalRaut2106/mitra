@@ -23,12 +23,20 @@ function translateCommand(s) {
     "नीचे करो": "scroll down",
     "ऊपर करो": "scroll up",
     "naya tab": "new tab",
+    "naya tab kholo": "new tab",
+    "screenshot lo": "take a screenshot",
+    "copy karo": "copy selection",
+    "paste karo": "press primary+v",
+    "select all karo": "select all",
+    "wapas jao": "go back",
+    "aage jao": "go forward",
+    "address bar pe jao": "address bar",
   };
   const clean = raw.toLowerCase().replace(/[.!?]+$/, "");
   if (Object.hasOwn(exact, clean)) return exact[clean];
   return raw
     .replace(
-      /^(?:ab |phir )?(notepad|chrome|calculator|settings|कैलकुलेटर) (?:ko )?(kholo|khol do|open karo|open kar do|खोलो|खोल दो)[.!?]?$/i,
+      /^(?:ab |phir )?(notepad|chrome|edge|microsoft edge|file manager|file explorer|files|explorer|this pc|whatsapp|vscode|vs code|word|excel|teams|terminal|downloads|documents|desktop|calculator|settings|कैलकुलेटर) (?:ko )?(kholo|khol do|open karo|open kar do|खोलो|खोल दो)[.!?]?$/i,
       "open $1",
     )
     .replace(/^open कैलकुलेटर$/, "open calculator")

@@ -360,3 +360,31 @@ test("clears each image after a read while one model serves every request", asyn
   resetEngine();
   assert.equal(created, 1);
 });
+
+test("maps cropped ROI OCR word rectangles back to full-frame coordinates", async () => {
+  const worker = new FakeWorker();
+  const pool = new LabelPool({
+    decode: (_frame, region) => ({
+      width: 400,
+      height: 200,
+      fullWidth: 1920,
+      fullHeight: 1080,
+      offsetX: region ? 500 : 0,
+      offsetY: region ? 300 : 0,
+      data: new Uint8Array(400 * 200 * 4),
+    }),
+    createWorker: () => worker,
+  });
+  const reading = pool.read("frame", null, { x: 400, y: 400 });
+  assert.equal(worker.jobs.length, 1);
+  worker.emit("message", {
+    id: 1,
+    words: [{ text: "Java", rect: { left: 10, top: 20, right: 60, bottom: 45 } }],
+  });
+  assert.deepEqual(await reading, {
+    width: 1920,
+    height: 1080,
+    words: [{ text: "Java", rect: { left: 510, top: 320, right: 560, bottom: 345 } }],
+  });
+  pool.close();
+});

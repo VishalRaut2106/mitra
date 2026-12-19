@@ -6,7 +6,7 @@ const { instructions } = require("./realtime");
 function prompt(preferences) {
   return (
     instructions +
-    "\nYou receive a live desktop view. Wait for a spoken or typed request. Never act on a screen change alone. Call desktop immediately without narration. Wait for its result and the new screen before the next batch. For a single action, call the tool once. Do not repeat a scroll, keypress, click or label while the interface is updating. After success reply with one short sentence.\nUser preferences: " +
+    "\nYou receive a live desktop view. Wait for a spoken or typed request. Never act on a screen change alone. Call desktop immediately without narration, wait for its tool output and fresh screenshot, verify what actually happened on screen, and immediately take the next logical move until the full request is visibly complete. If an action fails or produces no visible change, fix your approach (shortcut, Win search, visible button, scroll) instead of repeating or giving up. Only after visibly verifying success on screen, reply with one short sentence.\nUser preferences: " +
     (preferences || "")
   );
 }
@@ -73,7 +73,7 @@ function google(key, model, preferences) {
     ],
     results: (calls, data, finished = false) => {
       if (finished) for (const call of calls) call.scheduling = "SILENT";
-      else
+      else if (data)
         calls.at(-1).parts = [{ inlineData: { mimeType: "image/jpeg", data } }];
       return [{ toolResponse: { functionResponses: calls } }];
     },

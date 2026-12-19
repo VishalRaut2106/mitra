@@ -123,11 +123,12 @@ public sealed class ActiveWindow {
   }
 
   AutomationElement Hit(int x, int y) {
+    if (timer.ElapsedMilliseconds >= 650) return null;
     var hwnd = WindowFromPoint(new Pixel { x = x, y = y });
     if (hwnd == IntPtr.Zero || GetAncestor(hwnd, 2 /* GA_ROOT */) != handle) return null;
     var element = AutomationElement.FromPoint(new Point(x, y));
     // A button's caption or icon can be the deepest element at its center.
-    for (int i = 0; i < 4 && element != null; i++) {
+    for (int i = 0; i < 4 && element != null && timer.ElapsedMilliseconds < 650; i++) {
       var type = element.Current.ControlType;
       if (type != ControlType.Text && type != ControlType.Image) return element;
       element = walker.GetParent(element);
@@ -143,7 +144,7 @@ public sealed class ActiveWindow {
     if (Automation.Compare(element, hit)) return true;
     if (Role(hit.Current.ControlType) != null) return false;
     var e = element;
-    for (int i = 0; i < 40 && e != null; i++) {
+    for (int i = 0; i < 40 && e != null && timer.ElapsedMilliseconds < 650; i++) {
       e = walker.GetParent(e);
       if (e == null) return false;
       if (Automation.Compare(e, hit)) return true;
@@ -161,7 +162,7 @@ public sealed class ActiveWindow {
     AutomationElement best = null;
     double area = Double.MaxValue;
     int budget = 600;
-    while (stack.Count > 0 && budget > 0 && timer.ElapsedMilliseconds < 900) {
+    while (stack.Count > 0 && budget > 0 && timer.ElapsedMilliseconds < 550) {
       var pair = stack.Pop();
       if (pair.Value >= 32) continue;
       for (var c = walker.GetFirstChild(pair.Key, cache); c != null && budget-- > 0;
@@ -181,6 +182,7 @@ public sealed class ActiveWindow {
   }
 
   ControlInfo Read(AutomationElement element) {
+    if (timer.ElapsedMilliseconds >= 650) return null;
     var info = element.Cached;
     string role = Role(info.ControlType);
     var box = info.BoundingRectangle;
@@ -275,6 +277,48 @@ if ($request.press -and [Console]::ReadLine() -ceq 'invoke') {
 }
 `;
 
+const warmScript = script.replace(
+  /\$line = \[Console\]::ReadLine\(\)[\s\S]*$/,
+  String.raw`while ($null -ne ($line = [Console]::ReadLine())) {
+  if ([string]::IsNullOrWhiteSpace($line)) { continue }
+  $request = $null
+  $wroteTarget = $false
+  try {
+    $request = ConvertFrom-Json -InputObject $line
+    $view = [ActiveWindow]::new($request.self)
+    if ($request.window) {
+      if ($request.window -cne $view.window) {
+        $writer.WriteLine('null')
+        continue
+      }
+      $view.Probe($request.x, $request.y)
+    } else {
+      $view.Walk()
+    }
+    if (!$view.Active()) {
+      $writer.WriteLine('null')
+      continue
+    }
+    $writer.WriteLine((ConvertTo-Json -InputObject $view -Depth 4 -Compress))
+    $wroteTarget = $true
+    if ($request.press) {
+      $action = [Console]::ReadLine()
+      if ($null -eq $action) { break }
+      if ($action -ceq 'invoke') {
+        $writer.WriteLine($view.Press().ToString().ToLowerInvariant())
+      }
+    }
+  } catch {
+    if (!$wroteTarget) {
+      $writer.WriteLine('null')
+    } elseif ($request -and $request.press) {
+      $writer.WriteLine('false')
+    }
+  }
+}
+`,
+);
+
 const roles = new Set([
   "button",
   "link",
@@ -331,12 +375,12 @@ function sameTarget(reply, window, expected) {
   );
 }
 
-function openHelper(start) {
+function openHelper(start, command = script) {
   const { SystemRoot = "C:\\Windows", TEMP, TMP } = process.env;
   const dir = path.join(SystemRoot, "System32", "WindowsPowerShell", "v1.0");
   return start(
     path.join(dir, "powershell.exe"),
-    ["-NoLogo", "-NoProfile", "-NonInteractive", "-Mta", "-Command", script],
+    ["-NoLogo", "-NoProfile", "-NonInteractive", "-Mta", "-Command", command],
     {
       shell: false,
       windowsHide: true,
@@ -362,7 +406,156 @@ function openHelper(start) {
   );
 }
 
-function createAdapter(start = process.platform === "win32" && spawn) {
+function createAdapter(
+  start = process.platform === "win32" && spawn,
+  { warm = false } = {},
+) {
+  let worker = null,
+    workerBuffer = "",
+    workerHandler = null,
+    coldStart = true;
+
+  function dropWorker() {
+    const old = worker;
+    worker = null;
+    workerBuffer = "";
+    workerHandler = null;
+    coldStart = true;
+    if (old && old.exitCode === null) old.kill();
+  }
+
+  function ensureWorker() {
+    if (worker && worker.exitCode === null) return worker;
+    const child = openHelper(start, warmScript);
+    coldStart = true;
+    workerBuffer = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => {
+      if (child !== worker) return;
+      workerBuffer += chunk;
+      while (workerBuffer.includes("\n")) {
+        const nl = workerBuffer.indexOf("\n");
+        const line = workerBuffer.slice(0, nl);
+        workerBuffer = workerBuffer.slice(nl + 1);
+        workerHandler?.(line);
+      }
+    });
+    const reset = () => {
+      if (child === worker) dropWorker();
+    };
+    child.once("error", reset).once("close", reset);
+    child.stdin.once("error", reset);
+    child.stdout.once("error", reset);
+    worker = child;
+    return child;
+  }
+
+  function runWarm(method, request, expected, { window, signal, check }) {
+    const reading = method === "snapshot",
+      press = method === "press";
+    const failure = reading ? null : false;
+    return new Promise((resolve) => {
+      let child = null,
+        checking = false,
+        confirmed = false,
+        sentTargetReply = false,
+        done = false;
+      const finish = (value, resetPipe = false) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", cancel);
+        child?.off("close", onClose);
+        if (workerHandler === onLine) workerHandler = null;
+        if (resetPipe) dropWorker();
+        else coldStart = false;
+        resolve(value);
+      };
+      const onClose = () => {
+        if (!done) finish(failure, true);
+      };
+      const cancel = () => {
+        if (press && sentTargetReply && !confirmed && child?.exitCode === null) {
+          try {
+            child.stdin.write("skip\n");
+          } catch {}
+        }
+        finish(failure, true);
+      };
+      // First call compiles C# UIA once (~1.5s); subsequent calls reuse warm PowerShell.
+      const timeout = coldStart
+        ? press
+          ? 4500
+          : reading
+            ? 5500
+            : 5500
+        : press
+          ? 1200
+          : reading
+            ? 1500
+            : 1200;
+      const deadline = performance.now() + timeout;
+      const timer = setTimeout(cancel, timeout);
+      const onLine = async (rawLine) => {
+        if (done) return;
+        if (checking || rawLine.length > 96 * 1024) return finish(failure, true);
+        let reply;
+        try {
+          reply = JSON.parse(rawLine);
+        } catch {
+          return finish(failure, true);
+        }
+        if (reading) return finish(snapshotData(reply));
+        if (confirmed) return finish(reply === true);
+        if (!reply || signal?.aborted || !sameTarget(reply, window, expected)) {
+          if (press && reply) {
+            try {
+              child.stdin.write("skip\n");
+            } catch {
+              return finish(false, true);
+            }
+          }
+          return finish(false);
+        }
+        sentTargetReply = true;
+        if (!press) return finish(true);
+        if (check) {
+          checking = true;
+          let ok = false;
+          try {
+            ok = (await check()) !== false;
+          } catch {
+            ok = false;
+          }
+          checking = false;
+          if (done || !ok || signal?.aborted || performance.now() >= deadline) {
+            try {
+              child.stdin.write("skip\n");
+            } catch {
+              return finish(false, true);
+            }
+            return finish(false);
+          }
+        }
+        confirmed = true;
+        try {
+          child.stdin.write("invoke\n");
+        } catch {
+          return finish(false, true);
+        }
+      };
+      try {
+        if (workerHandler) dropWorker();
+        child = ensureWorker();
+        workerHandler = onLine;
+        signal?.addEventListener("abort", cancel, { once: true });
+        child.once("close", onClose);
+        child.stdin.write(JSON.stringify(request) + "\n");
+      } catch {
+        finish(failure, true);
+      }
+    });
+  }
+
   function run(method, options) {
     const { window, control, signal, check, point } = options ?? {};
     const reading = method === "snapshot",
@@ -386,6 +579,8 @@ function createAdapter(start = process.platform === "win32" && spawn) {
       }
       request.press = press;
     }
+
+    if (warm) return runWarm(method, request, expected, { window, signal, check });
 
     return new Promise((resolve) => {
       let child,
@@ -459,10 +654,16 @@ function createAdapter(start = process.platform === "win32" && spawn) {
     });
   }
   return {
+    close: dropWorker,
     snapshot: (options) => run("snapshot", options),
     matches: (options) => run("matches", options),
     press: (options) => run("press", options),
   };
 }
 
-module.exports = { createAdapter, ...createAdapter() };
+module.exports = {
+  createAdapter,
+  ...createAdapter(process.platform === "win32" && spawn, {
+    warm: process.platform === "win32",
+  }),
+};

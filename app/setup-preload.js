@@ -32,6 +32,8 @@ contextBridge.exposeInMainWorld("sky", {
         "inspectServer",
         "getKey",
         "startAtLogin",
+        "startOllama",
+        "ollamaStatus",
         "setup",
       ].includes(name)
     )

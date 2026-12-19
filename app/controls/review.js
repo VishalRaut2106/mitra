@@ -47,9 +47,14 @@ function patchMatches(old, current, step, ignore = []) {
     second = b.toBitmap();
   if (!first.length || first.length !== second.length) return false;
   const full = nativeImage.createFromDataURL(old).getSize();
+  const isClick = step.action.includes("click");
   // region() reports the marker relative to the patch. Recover the patch origin.
-  const left = Math.round((step.x * full.width) / 1000) - (origin.x ?? 0),
-    top = Math.round((step.y * full.height) / 1000) - (origin.y ?? 0);
+  const left = isClick
+    ? Math.round((step.x * full.width) / 1000) - (origin.x ?? 0)
+    : 0;
+  const top = isClick
+    ? Math.round((step.y * full.height) / 1000) - (origin.y ?? 0)
+    : 0;
   const boxes = (Array.isArray(ignore) ? ignore : [])
     .filter(
       (r) => r && [r.left, r.top, r.right, r.bottom].every(Number.isFinite),
@@ -64,7 +69,9 @@ function patchMatches(old, current, step, ignore = []) {
     boxes.some((r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom);
   // Ignore small JPEG fluctuations and a blinking caret, not a new button.
   let different = 0;
-  const limit = Math.min(320, Math.ceil((first.length / 4) * 0.003));
+  const limit = isClick
+    ? Math.min(320, Math.ceil((first.length / 4) * 0.003))
+    : Math.ceil((first.length / 4) * 0.02);
   for (let i = 0; i < first.length; i += 4) {
     if (
       Math.abs(first[i] - second[i]) +

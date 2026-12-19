@@ -106,6 +106,9 @@ function quartz() {
     },
   };
 }
+const EVENT_TAG = 0x05c7d1fe;
+const EVENT_TAG_PTR = process.arch === "x64" ? BigInt(EVENT_TAG) : EVENT_TAG;
+
 function windows() {
   const lib = ffi.load("user32.dll");
   const move = lib.func("int SetCursorPos(int, int)");
@@ -135,6 +138,8 @@ function windows() {
       (unicode ? 4 : extended.has(code) ? 1 : 0) | (down ? 0 : 2),
       12,
     );
+    if (process.arch === "x64") b.writeBigUInt64LE(EVENT_TAG_PTR, 24);
+    else b.writeUInt32LE(EVENT_TAG, 20);
     if (!send(1, b, 40)) throw Error("Windows blocked input to this window.");
   }
   return {
@@ -177,11 +182,11 @@ function windows() {
     click(p, button, count) {
       const flag = button === "right" ? 8 : 2;
       for (let i = 0; i < count; i++) {
-        mouse(flag, 0, 0, 0, 0);
-        mouse(flag * 2, 0, 0, 0, 0);
+        mouse(flag, 0, 0, 0, EVENT_TAG);
+        mouse(flag * 2, 0, 0, 0, EVENT_TAG);
       }
     },
-    scroll: (dy) => mouse(2048, 0, 0, -dy >>> 0, 0),
+    scroll: (dy) => mouse(2048, 0, 0, -dy >>> 0, EVENT_TAG),
     key: (code, down) => key(code, down),
     type(value) {
       for (let i = 0; i < value.length; i++)
@@ -222,5 +227,48 @@ driver.press = (value) => {
       driver.key(keys[k][mac ? 0 : 1], false, mask);
     }
   }
+};
+driver.pressChord = async (value, signal) => {
+  if (mac || !value.includes("+")) return driver.press(value);
+  const { setTimeout: pause } = require("node:timers/promises");
+  const chord = normalizeShortcut(value).split("+");
+  const modifiers = {
+    primary: 1 << 20,
+    meta: 1 << 20,
+    shift: 1 << 17,
+    ctrl: 1 << 18,
+    alt: 1 << 19,
+  };
+  if (
+    chord.length > 5 ||
+    chord.some(
+      (k, i) =>
+        !Object.hasOwn(keys, k) ||
+        (i < chord.length - 1 && !Object.hasOwn(modifiers, k)),
+    )
+  )
+    throw Error("Unsupported shortcut");
+  let mask = 0;
+  const held = [];
+  try {
+    for (let i = 0; i < chord.length; i++) {
+      const k = chord[i];
+      mask |= modifiers[k] || 0;
+      driver.key(keys[k][1], true, mask);
+      held.unshift(k);
+      if (i < chord.length - 1) await pause(8, null, { signal });
+    }
+    await pause(18, null, { signal });
+  } finally {
+    for (const k of held) {
+      mask &= ~(modifiers[k] || 0);
+      driver.key(keys[k][1], false, mask);
+    }
+  }
+  const canonical = chord.join("+");
+  if (/^(?:ctrl|primary)\+[cx]$/.test(canonical))
+    await pause(65, null, { signal });
+  else if (/^(?:ctrl|primary)\+v$|^shift\+insert$/.test(canonical))
+    await pause(120, null, { signal });
 };
 module.exports = driver;

@@ -288,6 +288,38 @@
             </div>
           </div>
 
+          <div class="glass-card span-2" id="ollamaCard">
+            <div class="card-top">
+              <span class="row-icon primary"><i data-icon="terminal"></i></span>
+              <div class="row-copy">
+                <div class="ollama-head">
+                  <h3>Local Ollama (Offline &amp; Free)</h3>
+                  <span id="ollamaStatus" class="pill-tag">Checking…</span>
+                </div>
+                <p id="ollamaHint">
+                  Start Ollama directly from Mitra without opening a terminal, or follow these steps:
+                </p>
+                <ol class="step-guide" id="ollamaSteps">
+                  <li><b>1. Server:</b> Click <b>Start Ollama &amp; Connect</b> below (runs <code>ollama serve</code> automatically).</li>
+                  <li><b>2. Model:</b> Pick any installed Ollama vision model below, or install one (<code>ollama pull &lt;model&gt;</code>).</li>
+                  <li><b>3. Use AI:</b> Connects automatically — screen &amp; voice stay on your PC.</li>
+                </ol>
+                <div class="ollama-picker" id="ollamaPicker" hidden>
+                  <label for="ollamaModelSelect">Installed vision model</label>
+                  <select id="ollamaModelSelect"></select>
+                </div>
+                <div class="ollama-picker" id="ollamaPullRow" hidden>
+                  <label for="ollamaModelInput">Model to install</label>
+                  <input id="ollamaModelInput" type="text" value="qwen3-vl:2b-instruct" placeholder="e.g. qwen3-vl:2b-instruct or gemma3:4b" />
+                </div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="primary" id="startOllama">Start Ollama &amp; Connect</button>
+              <button id="copyOllamaCmds">Copy commands</button>
+            </div>
+          </div>
+
           <div class="glass-card">
             <div class="card-top">
               <span class="row-icon slate"><i data-icon="server"></i></span>

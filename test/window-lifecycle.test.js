@@ -64,6 +64,17 @@ test("first paint never reveals a Windows bar already parked for capture", () =>
   assert.ok(win.isVisible());
 });
 
+test("keepVisible skips screenshot park while still parking under click points", () => {
+  const win = fakeWindow();
+  const visibility = new Visibility(win, { keepVisible: true });
+  assert.equal(visibility.park(), false);
+  assert.ok(win.isVisible());
+  assert.equal(visibility.park({ x: 100, y: 40 }), true);
+  assert.ok(!win.isVisible());
+  visibility.restore();
+  assert.ok(win.isVisible());
+});
+
 test("ordinary Windows launches and other platforms still activate the bar", () => {
   for (const [platform, listening] of [
     ["win32", false],

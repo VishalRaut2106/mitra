@@ -1,7 +1,8 @@
 // Only restore a window we parked ourselves. User-initiated hides take priority.
 class Visibility {
-  constructor(win) {
+  constructor(win, { keepVisible = false } = {}) {
     this.win = win;
+    this.keepVisible = keepVisible;
   }
   // Automatic listening can hand focus back before the first paint on Windows.
   showOnReady(activate, listening, platform = process.platform) {
@@ -12,6 +13,9 @@ class Visibility {
   park(point) {
     if (this.win.isDestroyed() || !this.win.isVisible() || this.win.isFocused())
       return false;
+    // Content-protected bars are invisible to screen capture, so keep them visible
+    // unless a click point literally lands inside the bar's bounds.
+    if (!point && this.keepVisible) return false;
     if (point) {
       const b = this.win.getBounds();
       if (

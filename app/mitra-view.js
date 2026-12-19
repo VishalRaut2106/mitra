@@ -38,6 +38,7 @@ function tab(id) {
   for (const s of all("section")) s.hidden = s.id !== id;
   for (const b of all("nav button"))
     b.classList.toggle("selected", b.dataset.tab === id);
+  if (id === "models") action("ollama-status");
 }
 function toast(msg) {
   $("toast").hidden = false;
@@ -61,6 +62,9 @@ function paint(d) {
     chatgpt: "ChatGPT via Codex",
     google: "Google Gemini",
     routerlive: "Gemini via OpenRouter",
+    ollama: "Ollama (Local)",
+    here: "On this device",
+    studio: "MonstarX Studio",
     custom: "Custom endpoint",
     local: "Local commands",
   };
@@ -83,6 +87,7 @@ function paint(d) {
       matters: "Sensitive actions",
     }[d.review] || "Settings");
   $("hands").hidden = d.review !== "never";
+  if (d.ollama && $("ollamaStatus")) renderOllama(d.ollama);
   // Hey Mitra and local dictation use Windows speech; the Freefall test needs
   // the developer's Python environment.
   for (const el of all("[data-windows]")) el.hidden = d.windows === false;
@@ -358,12 +363,127 @@ mode();
 $("speak").onchange = () => action("speak", $("speak").checked);
 $("copy").onclick = async () => {
   try {
-    await navigator.clipboard.writeText("http://localhost:11434/v1");
-    toast("Copied http://localhost:11434/v1");
+    await navigator.clipboard.writeText("http://127.0.0.1:11434/v1");
+    toast("Copied http://127.0.0.1:11434/v1");
   } catch {
-    toast("http://localhost:11434/v1");
+    toast("http://127.0.0.1:11434/v1");
   }
 };
+let lastOllama = null;
+function selectedOllamaModel() {
+  const picker = $("ollamaPicker");
+  const select = $("ollamaModelSelect");
+  const pullRow = $("ollamaPullRow");
+  const input = $("ollamaModelInput");
+  if (picker && !picker.hidden && select?.value) return select.value;
+  if (pullRow && !pullRow.hidden && input?.value.trim()) return input.value.trim();
+  return lastOllama?.model || lastOllama?.suggestedModel || "qwen3-vl:2b-instruct";
+}
+function renderOllama(o) {
+  lastOllama = o;
+  const status = $("ollamaStatus");
+  const hint = $("ollamaHint");
+  const btn = $("startOllama");
+  const picker = $("ollamaPicker");
+  const select = $("ollamaModelSelect");
+  const pullRow = $("ollamaPullRow");
+  if (!status || !hint || !btn) return;
+  const vision = Array.isArray(o.visionModels) ? o.visionModels : [];
+  status.className = "pill-tag" + (o.running && vision.length ? " ok" : " warn");
+  if (picker && select) {
+    if (o.running && vision.length) {
+      const prev = select.value;
+      select.replaceChildren(
+        ...vision.map((id) => {
+          const opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = id;
+          return opt;
+        }),
+      );
+      const preferred =
+        (prev && vision.includes(prev) && prev) ||
+        (current.provider === "ollama" &&
+          vision.includes(current.model) &&
+          current.model) ||
+        o.model ||
+        vision[0];
+      select.value = preferred;
+      picker.hidden = false;
+    } else {
+      picker.hidden = true;
+    }
+  }
+  if (pullRow) pullRow.hidden = !(o.running && !vision.length);
+  if (!o.running) {
+    status.textContent = o.installed === false ? "Ollama not installed" : "Stopped";
+    hint.textContent =
+      o.installed === false
+        ? "Install Ollama first (winget install Ollama.Ollama or ollama.com), then click Start Ollama & Connect."
+        : "Ollama is stopped. Click Start Ollama & Connect so Mitra starts `ollama serve` and detects your local models.";
+    btn.textContent = "Start Ollama & Connect";
+    btn.disabled = false;
+  } else if (!vision.length) {
+    status.textContent = o.models?.length
+      ? "Running · No vision model"
+      : "Running · No models";
+    hint.textContent = o.models?.length
+      ? "Found " +
+        o.models.length +
+        " Ollama model(s), but none support vision. Enter a vision model tag below to pull and connect:"
+      : "Ollama server is running, with no models installed yet. Enter a vision model tag below to download and connect:";
+    btn.textContent = "Download Model & Connect";
+    btn.disabled = false;
+  } else {
+    const active = select?.value || o.model || vision[0];
+    const isConnected = current.provider === "ollama" && current.model === active;
+    status.textContent =
+      "Running · " +
+      vision.length +
+      " vision model" +
+      (vision.length === 1 ? "" : "s");
+    hint.textContent = isConnected
+      ? "Ollama is running and connected with " + active + "."
+      : "Ollama is running. Select any installed vision model below and click to connect.";
+    btn.textContent = isConnected ? "Connected (" + active + ")" : "Connect " + active;
+    btn.disabled = false;
+  }
+}
+if ($("ollamaModelSelect")) {
+  $("ollamaModelSelect").onchange = () => {
+    if (lastOllama) renderOllama(lastOllama);
+  };
+}
+if ($("startOllama")) {
+  $("startOllama").onclick = async () => {
+    const btn = $("startOllama");
+    const chosen = selectedOllamaModel();
+    const needPull = !!(lastOllama?.running && !(lastOllama.visionModels || []).length);
+    btn.disabled = true;
+    btn.textContent = needPull
+      ? "Downloading " + chosen + " (first time only)…"
+      : "Starting Ollama…";
+    await action("start-ollama", { model: chosen, pull: needPull, connect: true });
+    if (lastOllama?.running && (lastOllama.visionModels || []).length) {
+      toast("Ollama ready & connected: " + (lastOllama.model || current.model));
+    } else if (lastOllama?.error) {
+      toast(lastOllama.error);
+    }
+    btn.disabled = false;
+  };
+}
+if ($("copyOllamaCmds")) {
+  $("copyOllamaCmds").onclick = async () => {
+    const model = selectedOllamaModel();
+    const cmds = "ollama serve\nollama pull " + model;
+    try {
+      await navigator.clipboard.writeText(cmds);
+      toast("Copied Ollama setup commands");
+    } catch {
+      toast(cmds);
+    }
+  };
+}
 $("clear").onclick = () => {
   $("feed").replaceChildren();
   $("latest").textContent = "View activity";

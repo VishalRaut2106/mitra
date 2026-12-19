@@ -138,6 +138,105 @@ test("the guard aims with the local snapshot and leaves other steps alone", asyn
   assert.equal(await guard.aim(type), type);
 });
 
+test("the guard falls back to OCR button text when UIA misses while preserving UIA priority", async () => {
+  let ocrCalls = 0;
+  const guard = new Guard({
+    bounds: () => bounds,
+    access: new Access(
+      {
+        snapshot: () => ({ window: "w", controls: header }),
+        press: () => false,
+        matches: () => true,
+      },
+      120,
+    ),
+    read: async () => "frame",
+    readWords: async () => {
+      ocrCalls += 1;
+      return {
+        width: 1000,
+        height: 1000,
+        words: [
+          {
+            text: "Submit",
+            confidence: 0.92,
+            flags: 2,
+            rect: { left: 800, top: 700, right: 900, bottom: 740 },
+          },
+          {
+            text: "Search",
+            confidence: 0.95,
+            flags: 2,
+            rect: { left: 100, top: 500, right: 200, bottom: 540 },
+          },
+        ],
+      };
+    },
+    patchMatches: () => true,
+    approve: async () => true,
+    showLabel: () => {},
+    delay: async () => {},
+  });
+  await guard.observe("frame");
+  const snapped = await guard.aim({
+    action: "click",
+    x: 400,
+    y: 300,
+    target: "Submit",
+  });
+  assert.deepEqual({ x: snapped.x, y: snapped.y }, { x: 850, y: 720 });
+  assert.equal(ocrCalls, 1);
+  // UIA match still wins over OCR even if OCR has text with the same name.
+  const uiaWin = await guard.aim(at(1420, 180, "Search"));
+  assert.deepEqual(pixels(uiaWin), { x: 1342, y: 177 });
+  assert.equal(ocrCalls, 1);
+});
+
+test("container clicks stay in editor body and hands-free typing survives cursor/screen jitter", async () => {
+  const guard = new Guard({
+    bounds: () => bounds,
+    access: new Access(
+      {
+        snapshot: () => ({ window: "w", controls: [] }),
+        press: () => false,
+        matches: () => true,
+      },
+      120,
+    ),
+    read: async () => "frame-after-caret-blink",
+    readWords: async () => ({
+      width: 1000,
+      height: 1000,
+      words: [
+        {
+          text: "Code",
+          confidence: 0.95,
+          flags: 2,
+          rect: { left: 410, top: 180, right: 450, bottom: 202 },
+        },
+      ],
+    }),
+    patchMatches: () => false,
+    approve: async () => true,
+    reviewMode: () => "never",
+    showLabel: () => {},
+    delay: async () => {},
+  });
+  await guard.observe("frame");
+  const editorClick = await guard.aim({
+    action: "click",
+    x: 500,
+    y: 300,
+    target: "Code",
+  });
+  assert.deepEqual({ x: editorClick.x, y: editorClick.y }, { x: 500, y: 300 });
+  const beforeType = await guard.before(
+    { action: "type", text: "class Solution {}" },
+    async () => {},
+  );
+  assert.equal(beforeType.reviewed, false);
+});
+
 test("a click target is optional, cleaned and kept only for clicks", () => {
   const [click, type] = validate([
     { action: "click", x: 1, y: 2, target: "  Search‮\n " },
@@ -219,5 +318,26 @@ test("a failed accessibility check falls back to the picture at the click", asyn
       y: 177,
     }),
     (e) => e.changed === true,
+  );
+});
+
+test("distant vertical matches to top tabs or chrome are ignored", () => {
+  const tabAndSidebar = controlMap(
+    {
+      window: "w",
+      controls: [
+        control(7, "button", "Downloads", 120, 20, 120, 32),
+        control(8, "button", "Picture", 80, 440, 120, 40),
+      ],
+    },
+    bounds,
+  );
+  // Clicking near y=440px (y/height = 0.367) for "Downloads" must not snap
+  // > 21% of screen height up to a matching Explorer tab in the titlebar.
+  assert.equal(aim(tabAndSidebar, at(250, 440, "Downloads"), bounds), null);
+  // Even over another control at y=440px, it must not jump to the far tab.
+  assert.notEqual(
+    aim(tabAndSidebar, at(120, 440, "Downloads"), bounds)?.item.name,
+    "Downloads",
   );
 });

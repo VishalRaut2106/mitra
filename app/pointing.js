@@ -1,6 +1,6 @@
 const { Worker } = require("node:worker_threads");
 
-const READ_TIMEOUT = 700;
+const READ_TIMEOUT = 2500;
 const IDLE_TIMEOUT = 120000;
 const MAX_PIXELS = 4_000_000;
 
@@ -48,11 +48,37 @@ function matchLabel(words, target, width, height) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-function decodeFrame(frame) {
+function decodeFrame(frame, region = null) {
   const { nativeImage } = require("electron");
   const img = nativeImage.createFromDataURL(frame);
   const { width, height } = img.getSize();
   if (!width || !height || width * height > MAX_PIXELS) return null;
+  if (
+    region &&
+    Number.isFinite(region.x) &&
+    Number.isFinite(region.y)
+  ) {
+    const halfW = Number.isFinite(region.halfW) ? region.halfW : 260;
+    const halfH = Number.isFinite(region.halfH) ? region.halfH : 180;
+    const left = Math.max(0, Math.floor(((region.x - halfW) * width) / 1000));
+    const top = Math.max(0, Math.floor(((region.y - halfH) * height) / 1000));
+    const right = Math.min(width, Math.ceil(((region.x + halfW) * width) / 1000));
+    const bottom = Math.min(height, Math.ceil(((region.y + halfH) * height) / 1000));
+    const cropW = right - left;
+    const cropH = bottom - top;
+    if (cropW >= 32 && cropH >= 32 && cropW * cropH < width * height) {
+      const cropped = img.crop({ x: left, y: top, width: cropW, height: cropH });
+      return {
+        width: cropW,
+        height: cropH,
+        fullWidth: width,
+        fullHeight: height,
+        offsetX: left,
+        offsetY: top,
+        data: cropped.toBitmap(),
+      };
+    }
+  }
   return { width, height, data: img.toBitmap() };
 }
 
@@ -100,10 +126,28 @@ class LabelPool {
     if (worker !== this.worker) return;
     const request = this.pending.get(message?.id);
     if (!request || request !== this.active) return;
+    const ox = request.offsetX || 0;
+    const oy = request.offsetY || 0;
+    const words =
+      (ox || oy) && Array.isArray(message.words)
+        ? message.words.map((w) =>
+            w?.rect
+              ? {
+                  ...w,
+                  rect: {
+                    left: w.rect.left + ox,
+                    right: w.rect.right + ox,
+                    top: w.rect.top + oy,
+                    bottom: w.rect.bottom + oy,
+                  },
+                }
+              : w,
+          )
+        : message.words;
     this.finish(request.id, {
-      words: message.words,
-      width: request.width,
-      height: request.height,
+      words,
+      width: request.fullWidth || request.width,
+      height: request.fullHeight || request.height,
     });
   }
 
@@ -195,21 +239,33 @@ class LabelPool {
     for (const id of [...this.pending.keys()]) this.finish(id, null);
   }
 
-  read(frame, signal) {
+  read(frame, signal, region = null) {
     if (!frame || signal?.aborted) return Promise.resolve(null);
     let image;
     try {
-      image = this.decode(frame);
+      image = this.decode(frame, region);
     } catch {
       return Promise.resolve(null);
     }
     if (!image) return Promise.resolve(null);
-    const { width, height, data } = image;
+    const { width, height, data, fullWidth, fullHeight, offsetX, offsetY } =
+      image;
     if (!width || !height || width * height > MAX_PIXELS)
       return Promise.resolve(null);
     return new Promise((resolve) => {
       const id = ++this.nextId;
-      const request = { id, resolve, width, height, data, signal };
+      const request = {
+        id,
+        resolve,
+        width,
+        height,
+        fullWidth,
+        fullHeight,
+        offsetX,
+        offsetY,
+        data,
+        signal,
+      };
       request.abort = () => this.cancel(id);
       request.timer = setTimeout(() => this.cancel(id), this.timeout);
       this.pending.set(id, request);
@@ -233,11 +289,11 @@ class LabelPool {
 
 let pool;
 
-// Resolve the OCR words of one frame, or null.
-function readWords(frame, signal) {
+// Resolve the OCR words of one frame (or local crop around `region`), or null.
+function readWords(frame, signal, region = null) {
   if (!frame || signal?.aborted) return Promise.resolve(null);
   if (!pool) pool = new LabelPool();
-  return pool.read(frame, signal);
+  return pool.read(frame, signal, region);
 }
 
 function closeLabelWorker() {

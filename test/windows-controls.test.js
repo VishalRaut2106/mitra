@@ -305,3 +305,41 @@ test("Windows cannot proceed after cancellation during an async check", async ()
   assert.equal(await result, false);
   assert.equal(child.lines.length, 1);
 });
+
+test("Windows warm worker reuses one helper process across snapshot, matches and press", async () => {
+  let spawns = 0;
+  const child = new EventEmitter();
+  child.exitCode = null;
+  child.stdin = new PassThrough();
+  child.stdout = new PassThrough();
+  child.lines = [];
+  child.kill = () => {
+    child.killed = true;
+    child.exitCode = 0;
+  };
+  child.stdin.on("data", (chunk) => {
+    for (const line of chunk.toString().split("\n").filter(Boolean)) {
+      child.lines.push(line);
+      if (line === "invoke") {
+        child.stdout.write("true\n");
+      } else {
+        const req = JSON.parse(line);
+        child.stdout.write(JSON.stringify(req.window ? { window, controls: [control] } : snapshot) + "\n");
+      }
+    }
+  });
+  const adapter = createAdapter(
+    () => {
+      spawns += 1;
+      return child;
+    },
+    { warm: true },
+  );
+  assert.deepEqual(await adapter.snapshot(), snapshot);
+  assert.equal(await adapter.matches(target), true);
+  assert.equal(await adapter.press(target), true);
+  assert.equal(spawns, 1);
+  assert.equal(child.lines.length, 4);
+  adapter.close();
+  assert.equal(child.killed, true);
+});

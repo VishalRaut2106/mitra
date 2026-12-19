@@ -315,6 +315,11 @@ async function startVoice(automatic) {
   if (v !== version || !session) return;
   voice = true;
   show("listening");
+  if (session.external) {
+    audioReady = true;
+    refresh();
+    return;
+  }
   const mic = await navigator.mediaDevices.getUserMedia({
     audio: {
       channelCount: 1,
@@ -353,6 +358,9 @@ async function startVoice(automatic) {
   if (v !== version) return;
   const processor = new AudioWorkletNode(context, "pcm");
   processor.onprocessorerror = audioFailed;
+  // Local adaptive noise gate so fan/room hum doesn't trigger false AI turns.
+  let noiseFloor = 240;
+  let gateHold = 0;
   processor.port.onmessage = ({ data }) => {
     if (!voice || v !== version) return;
     if (data?.byteLength !== rate / 25) return audioFailed();
@@ -361,7 +369,21 @@ async function startVoice(automatic) {
       audioReady = true;
       refresh();
     }
-    wave.set(loudness(data));
+    const pcm = new Int16Array(data);
+    let sq = 0;
+    for (let i = 0; i < pcm.length; i++) sq += pcm[i] * pcm[i];
+    const rms = Math.sqrt(sq / pcm.length);
+    const gateThreshold = Math.max(420, noiseFloor * 2.5);
+    if (rms >= gateThreshold) {
+      gateHold = 45;
+    } else if (gateHold > 0) {
+      gateHold--;
+    } else {
+      noiseFloor = Math.min(750, Math.max(140, noiseFloor * 0.96 + rms * 0.04));
+    }
+    const gated = gateHold > 0;
+    if (!gated && rms > 0) pcm.fill(0);
+    wave.set(gated ? loudness(data) : 0);
     sky.send("audio", data);
   };
   context
@@ -472,7 +494,7 @@ async function media(kind, arg, fresh = false) {
   const { videoWidth: w, videoHeight: h } = video;
   const c = kind === "crop" ? document.createElement("canvas") : frameCanvas;
   const r = kind === "crop" ? arg : { x: 0, y: 0, w: 1000, h: 1000 };
-  const scale = kind === "crop" ? 1 : Math.min(1, 1440 / Math.max(w, h));
+  const scale = kind === "crop" ? 1 : Math.min(1, 1920 / Math.max(w, h));
   const width = Math.max(1, Math.round(((w * r.w) / 1000) * scale));
   const height = Math.max(1, Math.round(((h * r.h) / 1000) * scale));
   if (c.width !== width) c.width = width;
@@ -488,7 +510,7 @@ async function media(kind, arg, fresh = false) {
     c.width,
     c.height,
   );
-  return kind === "crop" ? c.toDataURL() : c.toDataURL("image/jpeg", 0.78);
+  return kind === "crop" ? c.toDataURL() : c.toDataURL("image/jpeg", 0.85);
 }
 function record(seconds) {
   const started = performance.now();

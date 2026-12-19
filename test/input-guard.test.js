@@ -4,6 +4,7 @@ const {
   pointerMode,
   movedDuringAction,
   watchMovement,
+  watchIntentionalMovement,
   alignWindowsPointer,
   windowsTyping,
   typeWindowsText,
@@ -315,4 +316,22 @@ test("Windows alignment accepts fractional DPI round-trip coordinates without fa
     ),
   );
   assert.deepEqual(moves, []);
+});
+
+test("watchIntentionalMovement ignores isolated small jitter while catching 3 moves or jumps", () => {
+  const moved = watchIntentionalMovement("standard");
+  assert.equal(moved(point(100, 100), 0), false);
+  assert.equal(moved(point(114, 100), 50), false);
+  assert.equal(moved(point(115, 100), 100), false);
+  assert.equal(moved(point(116, 100), 150), true);
+
+  const jump = watchIntentionalMovement("standard");
+  assert.equal(jump(point(100, 100), 0), false);
+  assert.equal(jump(point(160, 100), 40), true);
+
+  const spaced = watchIntentionalMovement("standard");
+  assert.equal(spaced(point(100, 100), 0), false);
+  assert.equal(spaced(point(115, 100), 100), false);
+  assert.equal(spaced(point(115, 100), 400), false);
+  assert.equal(spaced(point(115, 100), 700), false);
 });

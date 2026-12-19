@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld("sky", {
         "testAccess",
         "shortcut",
         "startAtLogin",
+        "startOllama",
+        "ollamaStatus",
         "checkUpdates",
         "openLink",
         "openSetup",

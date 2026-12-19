@@ -4,6 +4,7 @@ const path = require("node:path"),
   { spawn } = require("node:child_process");
 
 const { translateCommand, search } = require("./mitra-commands");
+const { log } = require("./log");
 function chrome() {
   const candidates = [
     ["Google", "Chrome", "Application", "chrome.exe"],
@@ -296,6 +297,8 @@ function start(adapter) {
   pulse.loadFile(path.join(__dirname, "pulse.html"));
   w.on("restore", () => pulse.isDestroyed() || pulse.hide());
   const notify = (kind, text = "") => {
+    if (text || ["voice", "stop", "ended", "error"].includes(kind))
+      log("hub", `${kind}${text ? ": " + text : ""}`);
     if (kind === "voice" || kind === "stop") disableWake();
     if (kind === "voice") chime("on");
     if (kind === "ended") {
@@ -559,7 +562,10 @@ function start(adapter) {
         /^(stop|ruko|रुको)$/i.test(data.trim()))
     )
       return halt();
-    if (op === "quit") return app.quit();
+    if (op === "quit") {
+      quitting = true;
+      return app.quit();
+    }
     if (openingPage || lab || dictation || pending || adapter.state().active)
       return "Stop the current task first.";
     if (op === "wake") {
@@ -615,12 +621,18 @@ function start(adapter) {
         "server",
         "update",
         "check-updates",
+        "ollama-status",
+        "start-ollama",
       ].includes(op)
     )
       return;
     if (op === "update" || op === "check-updates") {
       await adapter.dispatch(op);
       return state();
+    }
+    if (op === "ollama-status" || op === "start-ollama") {
+      const ollama = await adapter.dispatch(op, data);
+      return { ...state(), ollama };
     }
     const id = ++generation;
     const text = op === "send" && typeof data === "string" ? data.trim() : "";
@@ -639,7 +651,7 @@ function start(adapter) {
           ? "Voice requested"
           : "Command submitted",
     );
-    if (!w.isDestroyed() && w.isFocused()) {
+    if (!w.isDestroyed() && (op === "bar" || w.isFocused())) {
       let selfHwnd = null;
       const winDriver = windows ? require("./native") : null;
       try {
@@ -647,7 +659,8 @@ function start(adapter) {
       } catch {
         selfHwnd = null;
       }
-      w.minimize();
+      if (op === "bar") w.hide();
+      else w.minimize();
       for (let i = 0; i < 10 && !w.isDestroyed(); i++) {
         const activeSame =
           selfHwnd && winDriver?.active
@@ -664,7 +677,18 @@ function start(adapter) {
     }
     if (op === "send" || op === "voice")
       await new Promise((r) => setTimeout(r, 180));
+    log("query", `hub op=${op}${op === "send" ? " text=" + JSON.stringify(text) : ""}`);
     if (id === generation && !w.isDestroyed()) await adapter.dispatch(op, text);
+  });
+  let quitting = false;
+  app.on("before-quit", () => {
+    quitting = true;
+  });
+  w.on("close", (e) => {
+    if (quitting || w.isDestroyed()) return;
+    e.preventDefault();
+    w.hide();
+    log("lifecycle", "Dashboard hidden to tray (kept running in background)");
   });
   w.once("closed", () => {
     disableWake();
@@ -672,7 +696,7 @@ function start(adapter) {
     if (dictation) dictation.kill();
     if (lab) lab.kill();
     clearTimeout(fade);
-    app.quit();
+    if (quitting) app.quit();
   });
   w.once("ready-to-show", () => {
     if (windows) {

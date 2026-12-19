@@ -34,7 +34,10 @@ function mask({ data, width: w, height: h }) {
         (sum[b + right] - sum[b + left] - sum[a + right] + sum[a + left]) /
         ((right - left) * (bottom - top));
       const i = y * w + x;
-      const ink = gray[i] > 194 && gray[i] > mean + 33 && mean < 165;
+      const ink =
+        mean >= 135
+          ? gray[i] < mean - 24
+          : gray[i] > mean + 28;
       data.fill(ink ? 0 : 255, i * 4, i * 4 + 3);
     }
   }

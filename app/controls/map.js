@@ -188,8 +188,15 @@ function aim(items, step, bounds) {
     // than a control's width, so accept the exact name a little further
     // away when one match is clearly the closest.
     if (!found.length) {
+      const yGap = (c) =>
+        Math.max(c.top * sy - py, 0, py - (c.top + c.h) * sy);
       const far = items
-        .filter((c) => nameScore(c.name, target) === 3 && gap(c) <= 2 * reach)
+        .filter(
+          (c) =>
+            nameScore(c.name, target) === 3 &&
+            gap(c) <= 2 * reach &&
+            yGap(c) <= 0.21 * bounds.height,
+        )
         .sort((a, b) => gap(a) - gap(b) || area(a) - area(b));
       const [near, other] = far;
       if (near && !(other && gap(other) < 2 * gap(near)))

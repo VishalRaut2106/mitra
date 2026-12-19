@@ -393,6 +393,69 @@ test("a stalled action gets only the typing pause already incurred", async (t) =
   await pending;
 });
 
+test("approval holds pause the live deadline until released", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let release;
+  const { bot, errors } = setup(t, "gemini", {
+    act: () => {
+      bot.hold(true);
+      return new Promise((resolve) => (release = resolve));
+    },
+  });
+  await start(bot);
+  await bot.ask("submit");
+  const pending = bot.receive({ calls: [call] });
+  t.mock.timers.tick(60000);
+  assert.deepEqual(errors, []);
+  bot.hold(false);
+  release("Done");
+  await pending;
+  t.mock.timers.tick(29999);
+  assert.deepEqual(errors, []);
+  t.mock.timers.tick(1);
+  assert.match(errors[0], /timed out/);
+});
+
+test("silent ambient voice turns return to listening without failing the connection", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { bot, answers, errors } = setup(t);
+  await start(bot);
+  bot.streaming = true;
+  bot.begin();
+  t.mock.timers.tick(30000);
+  assert.deepEqual(errors, []);
+  assert.equal(bot.turn, null);
+  assert.deepEqual(answers, ["Listening…"]);
+});
+
+test("sameView change gate skips unchanged background video frames until changed", async (t) => {
+  let checks = 0;
+  let same = true;
+  let currentFrame = "data:image/jpeg;base64,FRAME1";
+  let bot;
+  const setupRes = setup(t, "gemini", {
+    frame: async () => currentFrame,
+    sameView: () => {
+      checks++;
+      return same;
+    },
+  });
+  bot = setupRes.bot;
+  const ws = await start(bot);
+  bot.audio(Buffer.alloc(16000 / 25));
+  await flush();
+  const images = () => ws.sent.filter((m) => m.realtimeInput?.video);
+  assert.equal(images().length, 1);
+  currentFrame = "data:image/jpeg;base64,FRAME2_TINY_NOISE";
+  bot.screen.lastSent = -Infinity;
+  await bot.screen.update(false);
+  assert.equal(checks >= 1, true);
+  assert.equal(images().length, 1);
+  same = false;
+  await bot.screen.update(false);
+  assert.equal(images().length, 2);
+});
+
 test("tool cancellation aborts in-flight work and late tool feedback", async (t) => {
   let release;
   const { bot, cancelled, errors } = setup(t, "gemini", {
@@ -997,4 +1060,32 @@ test("only unique, confident, whole lines can refine a label", () => {
   assert.deepEqual(link(copyLink), { x: 350, y: 200 });
   assert.deepEqual(link(copy), { x: 150, y: 200 });
   assert.equal(link([...copy, ...copyLink]), null);
+});
+
+test("streaming Unsupported app calls recover via tool output without closing the session", async (t) => {
+  const { bot, actions, errors } = setup(t);
+  const ws = await start(bot);
+  bot.audio(Buffer.alloc(640));
+  await flush();
+  ws.message({ serverContent: { inputTranscription: { text: "Open nonexistent app." } } });
+  ws.message({ voiceActivity: { type: "ACTIVITY_END" } });
+  await flush();
+  ws.message({
+    toolCall: {
+      functionCalls: [
+        {
+          id: "bad-app",
+          name: "desktop",
+          args: { steps: [{ action: "open", text: "nonexistentapp" }] },
+        },
+      ],
+    },
+  });
+  await flush();
+  assert.deepEqual(actions, []);
+  assert.deepEqual(errors, []);
+  assert.notEqual(ws.readyState, 3);
+  const reply = ws.sent.at(-1).toolResponse.functionResponses[0];
+  assert.match(reply.response.output, /Unsupported app name/);
+  assert.ok(reply.parts[0].inlineData.data);
 });

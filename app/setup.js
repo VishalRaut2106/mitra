@@ -706,7 +706,7 @@ const screens = {
     const mine = token;
     const address = h("input.field", {
       "aria-label": tr("Server address"),
-      placeholder: "http://192.168.1.20:11434/v1",
+      placeholder: "http://127.0.0.1:11434/v1",
       autocomplete: "off",
       spellcheck: "false",
     });
@@ -792,11 +792,15 @@ const screens = {
         next.onclick = async () => {
           next.disabled = true;
           try {
+            const isLocalOllama =
+              /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):11434(?:\/|$)/i.test(
+                root,
+              );
             prefs = await sky.invoke("connect", {
-              connection: "custom",
+              connection: isLocalOllama ? "ollama" : "custom",
               model: chosen,
-              key: key.value,
-              address: root,
+              key: isLocalOllama ? "" : key.value,
+              address: isLocalOllama ? undefined : root,
             });
             key.value = "";
             if (mine === token) after();
@@ -837,6 +841,64 @@ const screens = {
       field.onkeydown = (event) => {
         if (event.key === "Enter" && !next.disabled) next.click();
       };
+    const ollamaGuide = h(
+      ".from",
+      null,
+      h("strong", null, tr("Using Local Ollama? Direct 3-step start:")),
+      h(
+        "p",
+        { style: "margin:4px 0 8px" },
+        "1. Click Start Local Ollama (runs ollama serve automatically)  →  2. Mitra detects your installed vision models  →  3. Pick any model & Continue.",
+      ),
+      btn("sec sm", tr("Start Local Ollama (http://localhost:11434)"), async () => {
+        tag.replaceChildren(h("i.st.go"), tr("Starting Ollama…"));
+        below.replaceChildren();
+        const res = await sky.invoke("startOllama", { pull: false });
+        if (mine !== token) return;
+        if (!res?.running) {
+          tag.replaceChildren(h("i.st.no"), tr("Not started"));
+          below.replaceChildren(
+            h(
+              ".from",
+              { role: "alert" },
+              (res?.error || "Could not start Ollama.") +
+                " Steps: 1. Install Ollama (ollama.com)  2. Run: ollama serve  3. Pull any vision model (e.g. ollama pull qwen3-vl:2b-instruct)",
+            ),
+          );
+          return;
+        }
+        address.value = res.url || "http://localhost:11434/v1";
+        read();
+        if (!res.visionModels?.length) {
+          tag.replaceChildren(h("i.st.ok"), tr("Ollama started"));
+          const modelInput = h("input.field.short", {
+            type: "text",
+            value: res.suggestedModel || "qwen3-vl:2b-instruct",
+            placeholder: "e.g. qwen3-vl:2b-instruct or gemma3:4b",
+            "aria-label": "Ollama vision model name",
+          });
+          below.replaceChildren(
+            h(
+              ".from",
+              { role: "alert" },
+              "Ollama is running, but no vision model was found yet. Enter any vision model tag (e.g. gemma3:4b, llama3.2-vision, qwen3-vl:2b-instruct) and click Pull & Connect:",
+            ),
+            modelInput,
+            btn("pri sm", tr("Pull Model & Connect"), async () => {
+              const target = modelInput.value.trim() || "qwen3-vl:2b-instruct";
+              tag.replaceChildren(h("i.st.go"), tr("Downloading " + target + "…"));
+              const pulled = await sky.invoke("startOllama", {
+                model: target,
+                pull: true,
+              });
+              if (mine === token && pulled?.running) connect();
+            }),
+          );
+          return;
+        }
+        connect();
+      }),
+    );
     show(
       copy(
         tr("Connect your own server"),
@@ -845,7 +907,15 @@ const screens = {
         ),
         true,
       ),
-      h(".card.in.d2", null, h(".keyw", null, address, tag), key, note, below),
+      h(
+        ".card.in.d2",
+        null,
+        ollamaGuide,
+        h(".keyw", null, address, tag),
+        key,
+        note,
+        below,
+      ),
       foot(next),
     );
     if (prefs.customBaseUrl) address.value = prefs.customBaseUrl;

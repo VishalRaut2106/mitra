@@ -432,3 +432,33 @@ test("LocalVision caches model verification, sends fast Ollama options, and comp
   assert.equal(chatPayloads[0].options.num_ctx, 4096);
   assert.equal(chatPayloads[0].messages.at(-1).images[0], "c21hbGw=");
 });
+
+test("LocalVision extracts JSON wrapped in prose and uses compact JSON-native prompt", async () => {
+  const chatPayloads = [];
+  const actions = [];
+  const replies = [
+    'Sure, opening Edge now:\n{"answer":"","steps":[{"action":"open","text":"edge"}]}\nDone.',
+    '{"answer":"Opened Edge","steps":[]}',
+  ];
+  const { client, errors, done } = setup(
+    {
+      provider: "ollama",
+      model: "gemma3:4b",
+      act: async (steps) => {
+        actions.push(steps);
+        return "Screen changed.";
+      },
+    },
+    async (url, init) => {
+      if (url.endsWith("/api/show")) return ok({ capabilities: ["vision"] });
+      chatPayloads.push(JSON.parse(init.body));
+      return ok({ message: { content: replies.shift() } });
+    },
+  );
+  await client.ask("open edge");
+  assert.deepEqual(errors, []);
+  assert.equal(actions.length, 1);
+  assert.deepEqual(actions[0], [{ action: "open", text: "edge" }]);
+  assert.deepEqual(done, ["Opened Edge"]);
+  assert.doesNotMatch(chatPayloads[0].messages[0].content, /call desktop/i);
+});

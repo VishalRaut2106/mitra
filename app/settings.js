@@ -282,7 +282,31 @@ const pages = {
         };
         find.oninput();
       },
-      (error) => list.replaceChildren(tip(tr(reason(error)), "warn")),
+      (error) => {
+        if (prefs.provider !== "ollama")
+          return list.replaceChildren(tip(tr(reason(error)), "warn"));
+        list.replaceChildren(
+          tip(
+            tr(reason(error)) +
+              " Steps: 1. Start Ollama (ollama serve)  2. Pull any vision model (ollama pull " +
+              (prefs.model || "<model>") +
+              ").",
+            "warn",
+          ),
+          h(
+            "button.btn.pri.sm",
+            {
+              style: "margin-top:8px",
+              onclick: async () => {
+                list.replaceChildren(tip(tr("Starting Ollama…")));
+                await sky.invoke("startOllama", { pull: false });
+                go("models");
+              },
+            },
+            tr("Start Ollama now"),
+          ),
+        );
+      },
     );
     return [find, list];
   },

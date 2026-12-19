@@ -588,8 +588,22 @@ test("timeouts cancel a slow native request and discard its late result", async 
 });
 
 test("open aliases resolve to listed programs and still run without review", () => {
-  for (const text of ["Safari", "Google Chrome", "Finder", "System Settings"]) {
+  for (const text of ["Safari", "Google Chrome", "Finder", "File Manager", "System Settings"]) {
     const [step] = validate([{ action: "open", text }]);
     assert.equal(needsReview(step), false, text);
   }
+});
+
+test("right_click verifies whole-screen changes even when the click patch stays unchanged", async () => {
+  const { guard } = setup({
+    screen: ["before", "menu-open"],
+    reviewMode: () => "never",
+  });
+  guard.patchMatches = (a, b, step) => step.action.includes("click");
+  await guard.observe("before");
+  const rightClick = { action: "right_click", x: 300, y: 300 };
+  await guard.before(rightClick, noop);
+  const out = await guard.after(rightClick, true);
+  assert.match(out, /screen changed/);
+  assert.equal(guard.unverified, false);
 });

@@ -96,9 +96,12 @@ function trouble(message, { connection, platform, tr, original = message }) {
     },
     server: {
       title: "Your server isn’t answering",
-      text: ["ollama", "studio", "minicpm"].includes(connection)
-        ? "Check that {service} is open on {computer}."
-        : "Check that it’s on and on the same network as {computer}.",
+      text:
+        connection === "ollama"
+          ? "Click Try again (Mitra will start Ollama), or run: ollama serve -> ollama pull <your-vision-model>."
+          : ["studio", "minicpm"].includes(connection)
+            ? "Check that {service} is open on {computer}."
+            : "Check that it’s on and on the same network as {computer}.",
       left: another,
       right: retry,
     },
