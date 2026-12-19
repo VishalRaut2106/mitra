@@ -127,8 +127,9 @@ function ollamaBinary({
   if (platform === "win32") {
     for (const candidate of [
       env.LOCALAPPDATA &&
-        path.join(env.LOCALAPPDATA, "Programs", "Ollama", "ollama.exe"),
-      env.ProgramFiles && path.join(env.ProgramFiles, "Ollama", "ollama.exe"),
+        path.win32.join(env.LOCALAPPDATA, "Programs", "Ollama", "ollama.exe"),
+      env.ProgramFiles &&
+        path.win32.join(env.ProgramFiles, "Ollama", "ollama.exe"),
     ]) {
       if (candidate && existsSync(candidate)) return candidate;
     }

@@ -437,8 +437,8 @@ test("LocalVision extracts JSON wrapped in prose and uses compact JSON-native pr
   const chatPayloads = [];
   const actions = [];
   const replies = [
-    'Sure, opening Edge now:\n{"answer":"","steps":[{"action":"open","text":"edge"}]}\nDone.',
-    '{"answer":"Opened Edge","steps":[]}',
+    'Sure, opening Chrome now:\n{"answer":"","steps":[{"action":"open","text":"chrome"}]}\nDone.',
+    '{"answer":"Opened Chrome","steps":[]}',
   ];
   const { client, errors, done } = setup(
     {
@@ -455,10 +455,10 @@ test("LocalVision extracts JSON wrapped in prose and uses compact JSON-native pr
       return ok({ message: { content: replies.shift() } });
     },
   );
-  await client.ask("open edge");
+  await client.ask("open chrome");
   assert.deepEqual(errors, []);
   assert.equal(actions.length, 1);
-  assert.deepEqual(actions[0], [{ action: "open", text: "edge" }]);
-  assert.deepEqual(done, ["Opened Edge"]);
+  assert.deepEqual(actions[0], [{ action: "open", text: "chrome" }]);
+  assert.deepEqual(done, ["Opened Chrome"]);
   assert.doesNotMatch(chatPayloads[0].messages[0].content, /call desktop/i);
 });
